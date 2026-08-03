@@ -36,17 +36,12 @@ namespace LibraryEntryDuplicator.Services
         /// <summary>
         /// Fills in a game's missing metadata.
         /// </summary>
-        /// <param name="interactive">
-        /// Let providers show their own match picker instead of matching on name alone. Modal,
-        /// so only ever true when called from the UI thread.
-        /// </param>
         /// <param name="searchName">
         /// Search under a different title than the game's own, without renaming the game.
         /// </param>
         public MetadataOutcome Download(
             Game game,
             CancellationToken cancelToken,
-            bool interactive = false,
             string searchName = null)
         {
             if (game == null)
@@ -90,7 +85,7 @@ namespace LibraryEntryDuplicator.Services
                         break;
                     }
 
-                    var filled = PullFrom(source, game, requestGame, wanted, cancelToken, interactive);
+                    var filled = PullFrom(source, game, requestGame, wanted, cancelToken);
                     if (filled.Count > 0)
                     {
                         outcome.FieldsSet.AddRange(filled);
@@ -127,15 +122,14 @@ namespace LibraryEntryDuplicator.Services
             Game game,
             Game requestGame,
             HashSet<MetadataField> wanted,
-            CancellationToken cancelToken,
-            bool interactive)
+            CancellationToken cancelToken)
         {
             var filled = new List<MetadataField>();
 
             OnDemandMetadataProvider provider = null;
             try
             {
-                provider = source.CreateProvider(requestGame, background: !interactive);
+                provider = source.CreateProvider(requestGame);
                 if (provider == null)
                 {
                     return filled;

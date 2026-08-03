@@ -433,7 +433,8 @@ namespace LibraryEntryDuplicator
             RemotePlayPlatform platform,
             bool wantMetadata,
             bool wantBadges,
-            string progressTitle)
+            string progressTitle,
+            Dictionary<Guid, string> searchNames = null)
         {
             var summary = new PostCreationSummary();
             if (ids == null || ids.Count == 0 || (!wantMetadata && !wantBadges))
@@ -471,7 +472,9 @@ namespace LibraryEntryDuplicator
                             }
 
                             args.Text = $"Downloading metadata for {game.Name}...";
-                            var outcome = metadataService.Download(game, args.CancelToken);
+                            string searchName = null;
+                            searchNames?.TryGetValue(id, out searchName);
+                            var outcome = metadataService.Download(game, args.CancelToken, searchName);
                             summary.Metadata.Add(outcome);
                             logger.Info(
                                 $"Metadata for \"{game.Name}\": {outcome.Status}" +
@@ -555,126 +558,90 @@ namespace LibraryEntryDuplicator
                 return;
             }
 
-            var auto = new MessageBoxOption("Automatic", true, false);
-            var manual = new MessageBoxOption("Choose each match", false, false);
+            var auto = new MessageBoxOption("Use entry names", true, false);
+            var titled = new MessageBoxOption("Correct each title", false, false);
             var cancel = new MessageBoxOption("Cancel", false, true);
 
             var mode = PlayniteApi.Dialogs.ShowMessage(
                 $"Finish {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.\n\n" +
-                "Automatic matches on the entry name alone, which can pick the wrong game for " +
-                "an ambiguous title.\n\n" +
-                "Choose each match lets you correct the search name and pick the right result.",
+                "Metadata providers match on title alone, so an ambiguous name like \"Avatar\" " +
+                "can land on the wrong game.\n\n" +
+                "Correct each title lets you give the exact official title to search for. The " +
+                "entry keeps its own name either way.",
                 DialogCaption,
                 System.Windows.MessageBoxImage.Question,
-                new List<MessageBoxOption> { auto, manual, cancel });
+                new List<MessageBoxOption> { auto, titled, cancel });
 
-            if (mode == cancel || mode == null)
+            if (mode == null || mode == cancel)
             {
                 return;
             }
 
+            // Collect every correction up front, on the UI thread, before any work starts.
+            // Nothing slow or networked happens while these dialogs are open.
+            var searchNames = new Dictionary<Guid, string>();
+            if (mode == titled)
+            {
+                for (var i = 0; i < games.Count; i++)
+                {
+                    var game = games[i];
+                    var prompt = PlayniteApi.Dialogs.SelectString(
+                        $"Official title to search for.\n\nThe entry stays named \"{game.Name}\".",
+                        $"Title {i + 1} of {games.Count}",
+                        game.Name);
+
+                    if (!prompt.Result)
+                    {
+                        // Cancelling one title skips that entry, not the whole run.
+                        continue;
+                    }
+
+                    searchNames[game.Id] = prompt.SelectedString;
+                }
+
+                if (searchNames.Count == 0)
+                {
+                    return;
+                }
+            }
+
+            var targets = mode == titled
+                ? games.Where(g => searchNames.ContainsKey(g.Id)).ToList()
+                : games;
+
             // Badging is opt-in, so only ask when nothing is already recorded.
-            var recorded = games
+            var recorded = targets
                 .Select(g => badgeLedger.Get(g.Id)?.Platform ?? RemotePlayPlatform.None)
                 .ToList();
 
-            var platform = recorded.All(p => p != RemotePlayPlatform.None) && recorded.Distinct().Count() == 1
+            var platform = recorded.Count > 0 &&
+                           recorded.All(p => p != RemotePlayPlatform.None) &&
+                           recorded.Distinct().Count() == 1
                 ? recorded[0]
-                : AskBadgePlatform(games.Count);
+                : AskBadgePlatform(targets.Count);
 
-            var summary = mode == manual
-                ? RunInteractiveMetadata(games)
-                : new PostCreationSummary();
-
-            if (mode == manual && summary.Canceled)
-            {
-                return;
-            }
-
-            var badgeSummary = RunFinishing(
-                games.Select(g => g.Id).ToList(),
+            var summary = RunFinishing(
+                targets.Select(g => g.Id).ToList(),
                 platform,
-                wantMetadata: mode == auto,
-                wantBadges: platform != RemotePlayPlatform.None || recorded.Any(p => p != RemotePlayPlatform.None),
-                progressTitle: $"Finishing {games.Count} entr{(games.Count == 1 ? "y" : "ies")}...");
-
-            summary.Metadata.AddRange(badgeSummary.Metadata);
-            summary.Badges.AddRange(badgeSummary.Badges);
-            summary.Canceled |= badgeSummary.Canceled;
+                wantMetadata: true,
+                wantBadges: platform != RemotePlayPlatform.None ||
+                            recorded.Any(p => p != RemotePlayPlatform.None),
+                progressTitle: $"Finishing {targets.Count} entr{(targets.Count == 1 ? "y" : "ies")}...",
+                searchNames: searchNames);
 
             var message = new StringBuilder();
-            message.AppendLine($"Finished {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.");
+            message.AppendLine($"Finished {targets.Count} selected entr{(targets.Count == 1 ? "y" : "ies")}.");
             AppendPostCreation(message, summary);
 
-            PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
-        }
-
-        /// <summary>
-        /// Downloads metadata one entry at a time, letting the user correct the search name and
-        /// pick the right result.
-        /// </summary>
-        /// <remarks>
-        /// Deliberately not inside a global progress dialog. Interactive matching relies on the
-        /// provider showing its own modal picker, and <c>ActivateGlobalProgress</c> runs its
-        /// action on a background thread where a modal dialog would misbehave or deadlock. This
-        /// runs on the UI thread instead, which is fine because it is inherently hands-on.
-        /// </remarks>
-        private PostCreationSummary RunInteractiveMetadata(List<Game> games)
-        {
-            var summary = new PostCreationSummary();
-            var metadataService = new MetadataDownloadService(
-                PlayniteMetadataProviderSource.Discover(PlayniteApi, logger),
-                new PlayniteMetadataGateway(PlayniteApi, logger));
-
-            for (var i = 0; i < games.Count; i++)
+            if (summary.Metadata.Any(m => m.Status == MetadataStatus.NothingFound))
             {
-                var game = games[i];
-
-                var prompt = PlayniteApi.Dialogs.SelectString(
-                    $"Search title for \"{game.Name}\"\n\n" +
-                    "Correct it if the entry name doesn't match the official title. " +
-                    "The entry itself keeps its own name.",
-                    $"Match {i + 1} of {games.Count}",
-                    game.Name);
-
-                if (!prompt.Result)
-                {
-                    // Cancelling the name prompt skips this entry, not the whole run.
-                    summary.Metadata.Add(new MetadataOutcome
-                    {
-                        GameId = game.Id,
-                        GameName = game.Name,
-                        Status = MetadataStatus.NothingFound,
-                        Detail = "skipped"
-                    });
-                    continue;
-                }
-
-                try
-                {
-                    var outcome = metadataService.Download(
-                        game,
-                        System.Threading.CancellationToken.None,
-                        interactive: true,
-                        searchName: prompt.SelectedString);
-
-                    summary.Metadata.Add(outcome);
-                    logger.Info($"Interactive metadata for \"{game.Name}\": {outcome.Status}");
-                }
-                catch (Exception ex)
-                {
-                    logger.Error(ex, $"Interactive metadata for \"{game.Name}\" failed.");
-                    summary.Metadata.Add(new MetadataOutcome
-                    {
-                        GameId = game.Id,
-                        GameName = game.Name,
-                        Status = MetadataStatus.Failed,
-                        Detail = ex.Message
-                    });
-                }
+                message.AppendLine();
+                message.Append(
+                    "For anything still unmatched, Playnite's own game edit dialog has a " +
+                    "metadata search that lets you pick a result directly.");
             }
 
-            return summary;
+            PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
         }
 
         // ------------------------------------------------------------------- cover badges

@@ -25,14 +25,14 @@ namespace LibraryEntryDuplicator.Services
 
         public string Name => plugin.Name;
 
-        public OnDemandMetadataProvider CreateProvider(Game game, bool background)
+        public OnDemandMetadataProvider CreateProvider(Game game)
         {
             try
             {
-                // background: true matches on name alone and silently gives up when it can't.
-                // false lets the provider show its own match picker, which is modal — only
-                // ever passed from the UI thread.
-                return plugin.GetMetadataProvider(new MetadataRequestOptions(game, background));
+                // Always background. The interactive alternative has the provider show its own
+                // modal picker, which froze Playnite when driven from a plugin — and Playnite's
+                // own bulk downloader passes true here too.
+                return plugin.GetMetadataProvider(new MetadataRequestOptions(game, true));
             }
             catch (Exception ex)
             {
