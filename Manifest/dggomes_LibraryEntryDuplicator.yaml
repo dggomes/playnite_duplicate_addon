@@ -1,0 +1,30 @@
+# Installer manifest — read by Playnite's addon service, not by the client directly.
+#
+# This file lives here, in this repo. The listing manifest lives in the addon database repo
+# and points at the raw URL of this one. After the initial listing, a new release means
+# prepending a Packages entry here and pushing — no further database pull request.
+#
+# Keep every historical package: Playnite builds a user's update changelog by concatenating
+# every entry between their installed version and the target.
+#
+# RequiredApiVersion is the SDK the assembly was compiled against. Playnite hides a package
+# whose value exceeds the host's SDK, silently, so it must be the lowest SDK that carries the
+# APIs actually used — not the newest available.
+#
+# Validate before publishing:
+#   Toolbox.exe verify installer <raw url of this file>
+
+AddonId: LibraryEntryDuplicator_c8f78bcb-0f69-41fb-813b-e553a71f21f7
+Packages:
+  - Version: 1.0.0
+    RequiredApiVersion: 6.13.0
+    ReleaseDate: 2026-08-03
+    PackageUrl: https://github.com/dggomes/playnite-library-entry-duplicator/releases/download/v1.0.0/LibraryEntryDuplicator_1_0_0.pext
+    Changelog:
+      - Duplicate a library entry, or turn one template into many, from a single dialog.
+      - Copies inherit only the launch settings by default; everything title-specific is left for the metadata download to fill in per entry.
+      - Downloads metadata automatically using the metadata extensions already installed — no API key and no second client.
+      - Optional Remote Play cover badges for Xbox, PlayStation, GeForce NOW and Amazon Luna, applied per entry.
+      - Badged entries are tagged automatically; entries without a badge are left untagged.
+      - Switch an entry between services, or remove its badge and restore the original cover.
+      - Undo removes exactly what a run created.

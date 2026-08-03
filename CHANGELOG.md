@@ -16,6 +16,12 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 First stable release. Verified end to end in a real Playnite library: entries created,
 metadata downloaded from IGDB, covers badged, platforms switched.
 
+Targets **SDK 6.13** rather than 6.16 — the lowest that carries every API the add-on calls.
+Playnite hides a package whose required API version exceeds the host's SDK, silently and with
+no error, so building against the newest SDK locked out everyone on an older Playnite for no
+benefit. Verified by compiling against each version in turn; 6.12 and below fail on
+`OpenEditDialog`, which `Pick each match` needs.
+
 The result dialog is themed. `ShowMessage` with a custom button list renders unthemed —
 white background, white text — regardless of how many buttons it carries, so the run summary
 came up blank after a duplicate. It now uses a window this add-on builds itself, which is what
