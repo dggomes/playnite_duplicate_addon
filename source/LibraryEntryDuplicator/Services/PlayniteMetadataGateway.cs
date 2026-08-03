@@ -41,16 +41,38 @@ namespace LibraryEntryDuplicator.Services
         }
 
         /// <summary>
-        /// Every enabled metadata extension, in installation order.
+        /// Every enabled metadata extension, in load order.
         /// </summary>
+        /// <remarks>
+        /// This includes Playnite's built-in IGDB provider — built-ins are loaded through the
+        /// same <c>ExtensionFactory</c> path as user extensions and land in the same
+        /// <c>Addons.Plugins</c> list.
+        ///
+        /// Must be called on demand, never from the plugin constructor. Built-ins are scanned
+        /// last, so a plugin enumerating this list while it is itself being constructed would
+        /// see an incomplete set — quite possibly one without IGDB in it.
+        /// </remarks>
         public static List<IMetadataProviderSource> Discover(IPlayniteAPI api, ILogger logger)
         {
             try
             {
-                return api.Addons.Plugins
+                var sources = api.Addons.Plugins
                     .OfType<MetadataPlugin>()
                     .Select(p => (IMetadataProviderSource)new PlayniteMetadataProviderSource(p, logger))
                     .ToList();
+
+                if (sources.Count == 0)
+                {
+                    logger?.Warn(
+                        $"No metadata providers found. Addons.Plugins held {api.Addons.Plugins.Count} " +
+                        "plugin(s), none of them a MetadataPlugin. Is the IGDB Metadata extension disabled?");
+                }
+                else
+                {
+                    logger?.Info($"Metadata providers: {string.Join(", ", sources.Select(s => s.Name))}");
+                }
+
+                return sources;
             }
             catch (Exception ex)
             {

@@ -8,6 +8,36 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.3.0] — 2026-08-03
+
+### ⚠️ Breaking: the extension Id changed
+
+**Uninstall 0.2.0 or earlier before installing 0.3.0**, or Playnite will show both side by side
+with duplicate menu entries.
+
+The Id had kept the add-on's original `RemotePlayDuplicator_…` name so earlier installs would
+update in place. That left the old name visible in the install folder and the package filename.
+It's now `LibraryEntryDuplicator_c8f78bcb-…`, with a matching plugin Guid.
+
+Playnite keys the plugin's user-data directory on that Guid, so badge history and preserved
+original covers do not carry across. Badged covers themselves are unaffected — they live in the
+game's own media, not the add-on's. After upgrading, `Regenerate cover badges` can't reach
+pre-0.3.0 originals; `Apply cover badges` on an unbadged cover works normally.
+
+### Added
+
+- **`Download metadata and badge covers`** — runs the full finishing chain over any selection,
+  not just freshly created entries. The two steps are order-dependent (badging needs a cover),
+  so if metadata didn't produce one at creation time — no provider match, a provider outage, or
+  the automatic steps switched off — this picks both up afterwards without recreating anything.
+
+### Changed
+
+- Menu commands now say "entry" rather than "game", matching the rename
+- Metadata provider discovery is logged: which providers were found, or a warning naming the
+  likely cause when none were. Per-entry metadata results are logged with the field count and
+  source, so a run that finds nothing can be diagnosed from `playnite.log`.
+
 ## [0.2.0] — 2026-08-03
 
 ### Renamed: Remote Play Duplicator → **Library Entry Duplicator**
@@ -79,5 +109,6 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.3.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.2.0
 [0.1.0-preview]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.1.0-preview

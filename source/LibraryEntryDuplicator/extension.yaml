@@ -1,10 +1,10 @@
-# The Id is deliberately unchanged from the add-on's original name. It keys the install folder
-# and the update identity, so renaming it would make Playnite treat this as a different
-# extension and leave existing installs orphaned alongside it.
-Id: RemotePlayDuplicator_8133c73f-d33b-4dab-9fb3-c72d520f9856
+# Changed in 0.3.0, alongside the plugin class Guid. This is a breaking change: Playnite keys
+# the install folder, the update identity, and the plugin's user-data directory on this Id, so
+# 0.2.0 and earlier must be uninstalled before installing 0.3.0 or both will sit side by side.
+Id: LibraryEntryDuplicator_c8f78bcb-0f69-41fb-813b-e553a71f21f7
 Name: Library Entry Duplicator
 Author: Daniel Gomes
-Version: 0.2.0
+Version: 0.3.0
 Module: LibraryEntryDuplicator.dll
 Type: GenericPlugin
 Icon: icon.png

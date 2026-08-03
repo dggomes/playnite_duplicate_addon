@@ -111,7 +111,7 @@ in a separate portable Playnite install.
 & "$env:LOCALAPPDATA\Playnite\Toolbox.exe" pack "C:\src\playnite_duplicate_addon\source\LibraryEntryDuplicator\bin\Release" "C:\src\playnite_duplicate_addon\dist"
 ```
 
-Produces `LibraryEntryDuplicator_x_y_z.pext`. Confirm the exact folder Toolbox expects after
+Produces `LibraryEntryDuplicator_0_3_0.pext`. Confirm the exact folder Toolbox expects after
 generating — it wants the directory containing `extension.yaml` and the built assembly.
 
 Release checklist:
