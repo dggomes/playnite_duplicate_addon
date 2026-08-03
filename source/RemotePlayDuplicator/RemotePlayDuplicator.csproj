@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <AssemblyName>RemotePlayDuplicator</AssemblyName>
+    <RootNamespace>RemotePlayDuplicator</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Version>0.1.0</Version>
+    <Authors>Daniel Gomes</Authors>
+    <Product>Remote Play Duplicator</Product>
+    <Description>Playnite add-on that duplicates game entries and bulk-creates remote-play copies from one template.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      ExcludeAssets="runtime" keeps Playnite.SDK.dll out of the extension folder.
+      Playnite already has the SDK loaded; shipping a second copy invites version conflicts.
+    -->
+    <PackageReference Include="PlayniteSDK" Version="6.16.0" ExcludeAssets="runtime" />
+    <!-- Lets the project compile off-Windows. Not shipped. See docs/development.md. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WPF, referenced but never XAML-compiled: all UI is constructed in C#, which keeps
+         the project buildable without PresentationBuildTasks. See docs/development.md. -->
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="extension.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="icon.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

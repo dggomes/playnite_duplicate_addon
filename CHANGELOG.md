@@ -10,12 +10,24 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Not yet verified inside Playnite — see the status note in the README.
+
 ### Added
 
+- `Duplicate game...` context-menu command, for one or several selected games
+- `Create remote-play copies...` — bulk dialog taking one game name per line, with per-run
+  copy rules
+- `GameCloneService`: all clone field mapping in one place, with safe-by-default identity
+  handling (fresh `Id`, `PluginId` cleared to detach from the source library plugin, play
+  history reset)
+- Per-clone physical artwork copies via `IGameDatabaseAPI.AddFile`, so removing or re-covering
+  one entry can't destroy another's images
+- Progress dialog, result summary, and **Undo** for bulk runs
+- Auto-selection of created entries in library view, ready for metadata download
+- Optional tag / source / platform assignment, reusing existing library objects
+- 45 unit tests covering the parser, copy-rule presets, and clone field mapping
+- `build/package.ps1` for Release + `.pext` packaging
 - Project documentation: implementation plan, development guide, and verified Playnite SDK notes
 - MIT license, `.gitignore`, contribution guide
-
-Nothing is implemented yet. See [`docs/implementation-plan.md`](docs/implementation-plan.md)
-for the planned v1 scope.
 
 [Unreleased]: https://github.com/dggomes/playnite_duplicate_addon/commits/main

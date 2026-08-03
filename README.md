@@ -4,10 +4,11 @@ A [Playnite](https://playnite.link) add-on that duplicates a game entry, and bul
 library entries from a single template — so one cloud-gaming launch command can become fifty
 proper-looking games in your library.
 
-> **Status: pre-alpha — planning complete, implementation not started.**
-> There is no installable release yet. The full design lives in
-> [`docs/implementation-plan.md`](docs/implementation-plan.md); progress is tracked in the
-> [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues).
+> **Status: v1 code complete, awaiting hardware verification.**
+> Builds clean and all 45 unit tests pass — but it has **not yet been run inside Playnite**,
+> because that needs Windows. Treat it as untested until someone confirms the
+> [manual checks](docs/implementation-plan.md#15-testing). Progress is tracked in the
+> [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
 ---
 
@@ -60,11 +61,11 @@ action the template has, so it works equally for:
 - PlayStation Remote Play
 - Emulator profile variants and modded game variants
 
-## Planned features
+## Features
 
-**v1**
+**Implemented**
 
-- `Duplicate game...` — clone one entry under a new name
+- `Duplicate game...` — clone one entry under a new name, or several at once
 - `Create remote-play copies...` — paste a list, get one entry per line
 - Explicit, configurable copy rules per field group (actions, scripts, links, organization, media, metadata)
 - Safe-by-default identity handling: clones become manual games and are never claimed by the
@@ -72,6 +73,7 @@ action the template has, so it works equally for:
 - Per-clone artwork copies, so deleting or re-covering one entry can't damage another
 - Progress dialog and result summary for bulk runs, with **Undo**
 - Created entries are auto-selected in the library view, ready for metadata download
+- Optional auto-tagging and source/platform overrides, reusing existing library objects
 
 **Later**
 
@@ -96,11 +98,20 @@ Playnite 11 support is a later compatibility phase — see plan §19.
 
 ## Installation
 
-Not yet released. Once there is a `.pext`:
+No `.pext` has been published yet. To run it today, build from source on Windows:
 
-1. Download `RemotePlayDuplicator_x_y_z.pext` from [Releases](https://github.com/dggomes/playnite_duplicate_addon/releases).
-2. Drag it onto the Playnite window, or use `Add-ons > Install from file`.
-3. Restart Playnite.
+```bash
+dotnet build source/RemotePlayDuplicator -c Release
+```
+
+Then in Playnite: `Settings > For developers > External extensions` → add
+`source/RemotePlayDuplicator/bin/Release` → restart Playnite.
+
+Building and testing work on macOS and Linux too; only running Playnite needs Windows. See
+[`docs/development.md`](docs/development.md).
+
+Once there is a release: download the `.pext`, drag it onto the Playnite window (or
+`Add-ons > Install from file`), restart.
 
 ## Usage
 

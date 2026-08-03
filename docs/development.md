@@ -1,14 +1,45 @@
 # Development
 
-## The constraint that shapes everything
+## What runs where
 
-**Playnite is Windows-only, and so is its toolchain.** Toolbox.exe is a .NET Framework 4.6.2
-Windows executable that depends on Playnite core. XAML markup compilation for .NET Framework
-WPF requires `PresentationBuildTasks`, which ships only with the Windows targeting pack.
+**Playnite itself is Windows-only**, so the add-on can only be *run and tested* on Windows.
+But the project is deliberately built so that most of the loop works anywhere:
 
-Consequently: **every acceptance criterion in the implementation plan is verified on Windows.**
-Nothing in the §14 phase gates can be checked from macOS or Linux. Plan for this rather than
-discovering it at Phase 0.
+| | Windows | macOS / Linux |
+|---|---|---|
+| `dotnet build` the plugin | ✅ | ✅ |
+| `dotnet test` the unit tests | ✅ | ✅ |
+| Load in Playnite, click menus, create games | ✅ | ❌ |
+| `Toolbox.exe pack` a `.pext` | ✅ | ❌ |
+
+Two deliberate choices buy that:
+
+- **The project is SDK-style, not the legacy Toolbox template.** It uses `PackageReference` and
+  `Microsoft.NETFramework.ReferenceAssemblies`, so `net462` compiles without the Windows
+  targeting pack.
+- **There is no XAML.** All UI is constructed in C#. XAML markup compilation for .NET Framework
+  WPF needs `PresentationBuildTasks`, which ships only on Windows — writing the windows by hand
+  costs some verbosity and buys a build that works everywhere. Playnite's theme still applies,
+  because the windows come from `IDialogsFactory.CreateWindow` and controls inherit the active
+  theme's styles for their base types.
+
+What still can't be checked off-Windows: anything requiring a running Playnite. Menu
+registration, dialogs actually rendering, database writes, media file handling, and launch
+behaviour are all Windows-side, and so is the `.pext`.
+
+## Building
+
+Any platform, from the repo root:
+
+```bash
+dotnet build source/RemotePlayDuplicator -c Release
+dotnet test tests/RemotePlayDuplicator.Tests
+```
+
+Release output lands in `source/RemotePlayDuplicator/bin/Release/` and contains exactly what
+Playnite wants — `RemotePlayDuplicator.dll`, `extension.yaml`, `icon.png`. `Playnite.SDK.dll`
+is deliberately *not* copied there (`ExcludeAssets="runtime"` in the csproj): Playnite already
+has the SDK loaded, and shipping a second copy invites version conflicts.
 
 ## Windows setup
 
@@ -16,20 +47,9 @@ discovering it at Phase 0.
 2. **IDE** — Visual Studio 2022 (Community is fine) or JetBrains Rider.
    Playnite's docs explicitly warn against VS Code: its C# tooling only supports .NET 5+.
 3. **.NET Framework 4.6.2 targeting pack** — in the VS installer, under Individual Components.
-   Rider users still need this installed.
+   Not strictly required (the reference-assemblies package covers compilation) but it's what
+   the IDEs expect.
 4. **Git** — for the repo.
-
-### Generating the plugin skeleton
-
-```powershell
-& "$env:LOCALAPPDATA\Playnite\Toolbox.exe" new GenericPlugin "Remote Play Duplicator" "C:\src\playnite_duplicate_addon\source"
-```
-
-Adjust the Toolbox path to your install. The template pins **PlayniteSDK 6.15.0** via
-`packages.config`; bump it to 6.16.0.
-
-Toolbox may produce a flatter layout than the plan's §12 tree. Keep whatever it generates if
-it's simpler — don't fight the template.
 
 ## Dev loop
 
@@ -58,10 +78,19 @@ never the install directory — extension install and update **replace** the ins
 
 ## Testing
 
-The unit-testable surface is deliberately the pure logic: `BulkNameParser`, `CopyRules`, and
-`GameCloneService`'s field mapping. Keep `BulkNameParser` and `CopyRules` in a project that
-does **not** reference `PlayniteSDK`, so those tests stay portable.
-`GameCloneServiceTests` necessarily binds to the SDK and is Windows-only.
+```bash
+dotnet test tests/RemotePlayDuplicator.Tests
+```
+
+The unit-testable surface is the pure logic: `BulkNameParser`, `CopyRules`, and
+`GameCloneService`'s field mapping.
+
+The test project targets **net8.0**, not net462. The SDK's model types (`Game`, `GameAction`,
+`Link`) are plain POCOs that load fine on modern .NET, so the tests run on macOS and Linux as
+well as Windows — worth far more than matching the plugin's TFM. It compiles the units under
+test directly via `<Compile Include>` rather than referencing the net462 plugin assembly,
+which would drag in WPF. `GameCloneService` takes `IMediaStore` and `IReferenceResolver`
+precisely so it can be exercised without a Playnite runtime.
 
 Everything else — menus, dialogs, database writes, launch behaviour — is manual. The plan's
 §15 test matrix is the checklist. Two runs matter most:
@@ -99,23 +128,34 @@ Release checklist:
 
 ## Authoring from macOS or Linux
 
-You can write code anywhere; you can't build or run it without Windows. Options, best first:
+Build and test work natively (see [What runs where](#what-runs-where)). Only the Playnite
+run and the `.pext` need Windows, so the loop is:
 
-1. **Windows VM or second machine.** Author wherever, push, pull on Windows, build and test
-   there. Simplest and the only path that lets you actually run Playnite.
-2. **Shared folder / network mount.** Faster loop than push-pull, but be careful with line
-   endings and with `bin`/`obj` written by both sides.
-3. **Cross-compile only.** There is a narrow path to *compiling* a net462 assembly on
-   macOS/Linux: an SDK-style csproj with `<TargetFramework>net462</TargetFramework>`, a
-   `PackageReference` to `Microsoft.NETFramework.ReferenceAssemblies`, `PlayniteSDK` from
-   NuGet, and **zero XAML** — no `App.xaml`, no XAML settings view, any UI constructed in C#.
-   That package ships reference assemblies for `PresentationCore`, `PresentationFramework`,
-   `WindowsBase`, and `System.Xaml`, so referencing WPF types compiles fine.
+1. Write code, `dotnet build`, `dotnet test` locally.
+2. Push; pull on the Windows box.
+3. Build there, restart Playnite, click through the change.
 
-   This is untested here, it diverges from the Toolbox template, and it still can't run
-   Playnite. Only worth it if you want compile-level feedback while authoring.
+A Windows VM on the same machine works just as well as a second box. If you use a shared
+folder instead of git, watch for line endings and for `bin`/`obj` being written by both sides.
 
-Whichever you pick, write it down in the repo — it's the loop you'll run hundreds of times.
+Nothing here needs Visual Studio — the .NET SDK alone is enough to build and test. Get it from
+[dot.net](https://dot.net), or without touching system directories:
+
+```bash
+curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 8.0 --install-dir "$HOME/.dotnet"
+export PATH="$HOME/.dotnet:$PATH"
+```
+
+## Project layout notes
+
+`GameCloneService` holds **all** clone field mapping, in one place. That's deliberate on two
+counts: it's the only code that has to know which fields are unsafe to inherit, and it's what
+makes the Playnite 11 migration tractable. Resist spreading `Game` field assignment into the
+UI.
+
+Playnite API calls live behind thin abstractions — `IMediaStore` for artwork,
+`IReferenceResolver` for tags/sources/platforms — for the same reason, plus it's what lets the
+clone service be unit-tested at all.
 
 ## Playnite 11
 
