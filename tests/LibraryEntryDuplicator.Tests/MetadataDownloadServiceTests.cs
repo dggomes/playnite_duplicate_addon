@@ -482,6 +482,76 @@ namespace LibraryEntryDuplicator.Tests
             }
         }
 
+        // -------------------------------------------------------------------------- refresh
+
+        [Fact]
+        public void RefreshReplacesFieldsThatAlreadyHaveValues()
+        {
+            // Filling only the gaps is right for a fresh entry, but leaves no way to update a
+            // stale cover. Refresh asks for everything.
+            var provider = new FakeProvider
+            {
+                Description = "From the provider.",
+                Cover = new MetadataFile("c.jpg", new byte[] { 1 })
+            };
+            provider.AvailableFields.Add(MetadataField.Description);
+            provider.AvailableFields.Add(MetadataField.CoverImage);
+
+            var game = BareGame();
+            game.Description = "Stale.";
+            game.CoverImage = "old/cover.jpg";
+
+            var outcome = Service(new FakeSource("IGDB", provider))
+                .Download(game, CancellationToken.None, refreshAll: true);
+
+            Assert.Equal(MetadataStatus.Updated, outcome.Status);
+            Assert.Equal("From the provider.", gateway.Updated.Description);
+            Assert.NotEqual("old/cover.jpg", gateway.Updated.CoverImage);
+        }
+
+        [Fact]
+        public void WithoutRefreshAPopulatedEntryIsLeftAlone()
+        {
+            var provider = new FakeProvider { Description = "From the provider." };
+            provider.AvailableFields.Add(MetadataField.Description);
+
+            var game = BareGame();
+            game.Description = "Mine.";
+
+            Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
+
+            Assert.Equal("Mine.", game.Description);
+        }
+
+        [Fact]
+        public void RefreshStillOnlyWritesWhatProvidersActuallyReturn()
+        {
+            // Asking for a field doesn't blank it when nothing comes back.
+            var provider = new FakeProvider();
+            provider.AvailableFields.Add(MetadataField.Description);
+
+            var game = BareGame();
+            game.Description = "Mine.";
+
+            var outcome = Service(new FakeSource("IGDB", provider))
+                .Download(game, CancellationToken.None, refreshAll: true);
+
+            Assert.Equal(MetadataStatus.NothingFound, outcome.Status);
+            Assert.Equal("Mine.", game.Description);
+            Assert.Equal(0, gateway.UpdateCalls);
+        }
+
+        [Fact]
+        public void RefreshAsksForEverythingTheAddOnFills()
+        {
+            var all = MetadataDownloadService.AllFields();
+
+            Assert.Contains(MetadataField.CoverImage, all);
+            Assert.Contains(MetadataField.Description, all);
+            Assert.DoesNotContain(MetadataField.Name, all);
+            Assert.DoesNotContain(MetadataField.Platform, all);
+        }
+
         [Fact]
         public void RejectsANullGame()
         {

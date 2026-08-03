@@ -39,10 +39,16 @@ namespace LibraryEntryDuplicator.Services
         /// <param name="searchName">
         /// Search under a different title than the game's own, without renaming the game.
         /// </param>
+        /// <param name="refreshAll">
+        /// Ask for every supported field rather than only the empty ones, replacing what's
+        /// already there. Providers still only overwrite a field when they actually return a
+        /// value for it.
+        /// </param>
         public MetadataOutcome Download(
             Game game,
             CancellationToken cancelToken,
-            string searchName = null)
+            string searchName = null,
+            bool refreshAll = false)
         {
             if (game == null)
             {
@@ -58,7 +64,7 @@ namespace LibraryEntryDuplicator.Services
                 return outcome;
             }
 
-            var wanted = MissingFields(game);
+            var wanted = refreshAll ? AllFields() : MissingFields(game);
             if (wanted.Count == 0)
             {
                 outcome.Status = MetadataStatus.AlreadyComplete;
@@ -338,6 +344,32 @@ namespace LibraryEntryDuplicator.Services
             }
 
             return merged;
+        }
+
+        /// <summary>
+        /// Every field this add-on fills, regardless of what the game already has.
+        /// </summary>
+        public static HashSet<MetadataField> AllFields()
+        {
+            return new HashSet<MetadataField>
+            {
+                MetadataField.Description,
+                MetadataField.CoverImage,
+                MetadataField.BackgroundImage,
+                MetadataField.Icon,
+                MetadataField.Genres,
+                MetadataField.Developers,
+                MetadataField.Publishers,
+                MetadataField.Features,
+                MetadataField.AgeRating,
+                MetadataField.Series,
+                MetadataField.Region,
+                MetadataField.ReleaseDate,
+                MetadataField.CriticScore,
+                MetadataField.CommunityScore,
+                MetadataField.Links,
+                MetadataField.Tags
+            };
         }
 
         /// <summary>
