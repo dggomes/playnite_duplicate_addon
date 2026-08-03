@@ -443,6 +443,30 @@ namespace LibraryEntryDuplicator.Tests
         }
 
         [Fact]
+        public void TagsFromTheDialogApplyToEveryEntry()
+        {
+            // These are typed by hand, so they're not conditional on anything.
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTag = "Cloud, Streaming";
+
+            var service = Service(out _, out var refs);
+            service.CreateClone(Template(), "Halo Infinite", rules);
+
+            Assert.Equal(new[] { "Cloud", "Streaming" }, refs.Tags);
+        }
+
+        [Fact]
+        public void AnUntaggedPresetAddsNothing()
+        {
+            // A plain duplicate has no business carrying a cloud-gaming tag. The badge-driven
+            // tag is folded in by the plugin per entry, not by the preset.
+            var service = Service(out _, out var refs);
+            service.CreateClone(Template(), "Halo Infinite", CopyRules.DistinctEntryDefaults());
+
+            Assert.Empty(refs.Tags);
+        }
+
+        [Fact]
         public void AppliesSourceAndPlatformOverrides()
         {
             var rules = CopyRules.DistinctEntryDefaults();

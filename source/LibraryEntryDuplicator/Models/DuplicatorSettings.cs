@@ -36,12 +36,13 @@ namespace LibraryEntryDuplicator.Models
         public FinishMode DefaultFinishMode { get; set; } = FinishMode.PickMatches;
 
         /// <summary>
-        /// Tags prefilled into the create dialog, and so added to every entry a run creates.
-        /// Comma-separated; blank means no tags.
+        /// Tags added to entries that carry a Remote Play badge. Comma-separated; blank
+        /// disables it.
         /// </summary>
         /// <remarks>
-        /// Prefilled rather than forced: it's visible in the dialog before anything is created,
-        /// and clearing the box there really does mean no tag.
+        /// Applied per entry, driven by that row's badge — so a plain duplicate never picks up
+        /// a cloud-gaming tag it has no business having, and a badged one gets tagged without
+        /// anyone having to remember. Tags typed into the dialog apply to every row regardless.
         /// </remarks>
         public string RemotePlayTag { get; set; } = "Remote Play";
 
