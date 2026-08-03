@@ -16,6 +16,10 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 First stable release. Verified end to end in a real Playnite library: entries created,
 metadata downloaded from IGDB, covers badged, platforms switched.
 
+The tag box accepts **several tags**, separated by commas or semicolons — so entries can be
+tagged `Remote Play, Cloud` in one go. Whitespace is trimmed and duplicates dropped. The same
+applies to the prefill in settings.
+
 The entry rows in the create dialog size to their content. They previously claimed a fixed
 share of the window whatever the list length, which left a large gap under a short list while
 squeezing the options below it — the copy-rule section was scrolling and clipped. The options

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LibraryEntryDuplicator.Models
 {
@@ -76,16 +77,46 @@ namespace LibraryEntryDuplicator.Models
         /// </remarks>
         public List<string> AddTags { get; set; } = new List<string>();
 
-        /// <summary>Convenience accessor for the single tag the create dialog exposes.</summary>
+        /// <summary>
+        /// <see cref="AddTags"/> as the single comma-separated string the create dialog shows.
+        /// </summary>
+        /// <remarks>
+        /// One text box is a lot less friction than a tag editor, and Playnite tag names don't
+        /// contain commas in practice, so splitting on them is unambiguous. Semicolons are
+        /// accepted too, since that's the other separator people reach for.
+        /// </remarks>
         public string AddTag
         {
-            get { return AddTags != null && AddTags.Count > 0 ? AddTags[0] : null; }
-            set
+            get { return AddTags == null || AddTags.Count == 0 ? null : string.Join(", ", AddTags); }
+            set { AddTags = ParseTags(value); }
+        }
+
+        /// <summary>
+        /// Splits a comma- or semicolon-separated list into trimmed, de-duplicated tag names.
+        /// </summary>
+        public static List<string> ParseTags(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
             {
-                AddTags = string.IsNullOrWhiteSpace(value)
-                    ? new List<string>()
-                    : new List<string> { value.Trim() };
+                return new List<string>();
             }
+
+            var tags = new List<string>();
+            foreach (var part in value.Split(',', ';'))
+            {
+                var tag = part.Trim();
+                if (tag.Length == 0)
+                {
+                    continue;
+                }
+
+                if (!tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                {
+                    tags.Add(tag);
+                }
+            }
+
+            return tags;
         }
 
         /// <summary>Source to set on every clone, overriding the template's. Null or empty keeps the template's.</summary>

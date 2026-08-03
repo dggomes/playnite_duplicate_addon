@@ -36,8 +36,8 @@ namespace LibraryEntryDuplicator.Models
         public FinishMode DefaultFinishMode { get; set; } = FinishMode.PickMatches;
 
         /// <summary>
-        /// Tag prefilled into the create dialog, and so added to every entry a run creates.
-        /// Blank means no tag.
+        /// Tags prefilled into the create dialog, and so added to every entry a run creates.
+        /// Comma-separated; blank means no tags.
         /// </summary>
         /// <remarks>
         /// Prefilled rather than forced: it's visible in the dialog before anything is created,
