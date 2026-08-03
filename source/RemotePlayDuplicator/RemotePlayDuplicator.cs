@@ -139,43 +139,109 @@ namespace RemotePlayDuplicator
                 templates.Select(t => new KeyValuePair<Game, string>(t, t.Name + " (Copy)")).ToList(),
                 rules,
                 null);
-            ReportResult(result);
+            ReportResult(result, RunPostCreation(result, rules));
         }
 
+        /// <summary>
+        /// Prompts for names one at a time, creating a duplicate for each, until the user
+        /// cancels.
+        /// </summary>
+        /// <remarks>
+        /// A loop rather than a single prompt: making several one-off copies from a template
+        /// is the common case, and re-opening the menu for each would be tedious. Everything
+        /// created across the loop is treated as one run, so metadata, badging and Undo all
+        /// apply to the whole set.
+        /// </remarks>
         private void DuplicateOne(Game template, CopyRules rules)
         {
-            var prompt = PlayniteApi.Dialogs.SelectString(
-                "New game name", "Duplicate game", template.Name + " (Copy)");
-            if (!prompt.Result)
-            {
-                return;
-            }
+            var names = new List<string>();
 
-            var name = (prompt.SelectedString ?? string.Empty).Trim();
-            if (name.Length == 0)
+            while (true)
             {
-                PlayniteApi.Dialogs.ShowErrorMessage("The name cannot be blank.", DialogCaption);
-                return;
-            }
+                var caption = names.Count == 0
+                    ? "Duplicate game"
+                    : $"Duplicate game ({names.Count} so far — Cancel to finish)";
 
-            if (settings.Settings.WarnWhenNameExists && NameExists(name))
-            {
-                var choice = PlayniteApi.Dialogs.ShowMessage(
-                    $"A game called \"{name}\" already exists.\n\nCreate it anyway?",
-                    DialogCaption,
-                    System.Windows.MessageBoxButton.YesNo,
-                    System.Windows.MessageBoxImage.Warning);
-                if (choice != System.Windows.MessageBoxResult.Yes)
+                var suggestion = names.Count == 0
+                    ? template.Name + " (Copy)"
+                    : string.Empty;
+
+                var prompt = PlayniteApi.Dialogs.SelectString(
+                    "New game name", caption, suggestion);
+                if (!prompt.Result)
                 {
+                    break;
+                }
+
+                var name = (prompt.SelectedString ?? string.Empty).Trim();
+                if (name.Length == 0)
+                {
+                    PlayniteApi.Dialogs.ShowErrorMessage("The name cannot be blank.", DialogCaption);
+                    continue;
+                }
+
+                if (names.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    PlayniteApi.Dialogs.ShowErrorMessage(
+                        $"You already entered \"{name}\" in this run.", DialogCaption);
+                    continue;
+                }
+
+                if (settings.Settings.WarnWhenNameExists && NameExists(name))
+                {
+                    var choice = PlayniteApi.Dialogs.ShowMessage(
+                        $"A game called \"{name}\" already exists.\n\nCreate it anyway?",
+                        DialogCaption,
+                        System.Windows.MessageBoxButton.YesNo,
+                        System.Windows.MessageBoxImage.Warning);
+                    if (choice != System.Windows.MessageBoxResult.Yes)
+                    {
+                        continue;
+                    }
+                }
+
+                names.Add(name);
+            }
+
+            if (names.Count == 0)
+            {
+                return;
+            }
+
+            rules = AdaptRulesForDuplicateRun(rules, names, template);
+            var work = names.Select(n => new KeyValuePair<Game, string>(template, n)).ToList();
+
+            BulkCreateResult result = null;
+            if (names.Count == 1)
+            {
+                result = CreateClones(work, rules, null);
+            }
+            else
+            {
+                var progress = PlayniteApi.Dialogs.ActivateGlobalProgress(
+                    args =>
+                    {
+                        args.ProgressMaxValue = work.Count;
+                        result = CreateClones(work, rules, args);
+                    },
+                    new GlobalProgressOptions($"Creating {work.Count} games...", true)
+                    {
+                        IsIndeterminate = false
+                    });
+
+                if (progress.Error != null)
+                {
+                    logger.Error(progress.Error, "Duplicate run failed.");
+                    PlayniteApi.Dialogs.ShowErrorMessage(
+                        "Creating games failed:\n\n" + progress.Error.Message, DialogCaption);
                     return;
                 }
             }
 
-            var result = CreateClones(
-                new List<KeyValuePair<Game, string>> { new KeyValuePair<Game, string>(template, name) },
-                rules,
-                null);
-            ReportResult(result);
+            if (result != null)
+            {
+                ReportResult(result, RunPostCreation(result, rules));
+            }
         }
 
         // -------------------------------------------------------------------- bulk create
@@ -236,7 +302,7 @@ namespace RemotePlayDuplicator
 
             result.SkippedLines = parsed.SkippedLines;
             result.ExistingInLibraryCount = parsed.ExistingInLibraryCount;
-            ReportResult(result);
+            ReportResult(result, RunPostCreation(result, request.Rules));
         }
 
         private bool ConfirmBulk(ParseResult parsed)
@@ -273,6 +339,185 @@ namespace RemotePlayDuplicator
                 DialogCaption,
                 System.Windows.MessageBoxButton.YesNo,
                 System.Windows.MessageBoxImage.Warning) == System.Windows.MessageBoxResult.Yes;
+        }
+
+        /// <summary>
+        /// Adjusts the single-duplicate rules for what the user is actually doing.
+        /// </summary>
+        /// <remarks>
+        /// The single-duplicate defaults copy artwork and title metadata, which is right for
+        /// "make me another copy of this game" — but wrong the moment the copies are given
+        /// different names, which is the whole point of the loop. Left alone, an inherited
+        /// description and cover would make the metadata step find nothing to fill, and with
+        /// no platform recorded the badge step would never run either. So: ask for the badge
+        /// platform, and clear the fields the metadata step is about to supply.
+        /// </remarks>
+        private CopyRules AdaptRulesForDuplicateRun(CopyRules rules, List<string> names, Game template)
+        {
+            var renamed = names.Any(n => !string.Equals(n, template.Name, StringComparison.OrdinalIgnoreCase));
+            var adapted = rules.Clone();
+
+            if (settings.Settings.AutoApplyBadges && renamed)
+            {
+                adapted.RemotePlayPlatform = AskBadgePlatform(names.Count);
+            }
+
+            // Only clear when these really are different games. An exact-name copy still gets
+            // the template's artwork and description, as before.
+            if (renamed && settings.Settings.AutoDownloadMetadata)
+            {
+                adapted.CopyDescription = false;
+                adapted.CopyTitleProperties = false;
+                adapted.CopyReleaseInfo = false;
+                adapted.CopyNotes = false;
+                adapted.Media = MediaMode.Clear;
+            }
+
+            return adapted;
+        }
+
+        /// <summary>
+        /// Asks which Remote Play badge the new entries should get, if any.
+        /// </summary>
+        private RemotePlayPlatform AskBadgePlatform(int count)
+        {
+            var xbox = new MessageBoxOption("Xbox", false, false);
+            var playstation = new MessageBoxOption("PlayStation", false, false);
+            var none = new MessageBoxOption("No badge", true, true);
+
+            var subject = count == 1 ? "the new entry" : $"all {count} new entries";
+            var choice = PlayniteApi.Dialogs.ShowMessage(
+                $"Apply a Remote Play cover badge to {subject}?\n\n" +
+                "The badge is added after metadata supplies a cover.",
+                DialogCaption,
+                System.Windows.MessageBoxImage.Question,
+                new List<MessageBoxOption> { xbox, playstation, none });
+
+            if (choice == xbox)
+            {
+                return RemotePlayPlatform.Xbox;
+            }
+
+            return choice == playstation ? RemotePlayPlatform.PlayStation : RemotePlayPlatform.None;
+        }
+
+        // --------------------------------------------------------------- post-creation chain
+
+        /// <summary>
+        /// Runs the automatic follow-up steps over everything a run just created: fill in
+        /// metadata, then badge the covers that metadata supplied.
+        /// </summary>
+        /// <remarks>
+        /// Ordering matters and isn't incidental — badging needs a local cover, and the cover
+        /// only exists once metadata has been downloaded. Games are re-read from the database
+        /// between the two phases so the badge step sees the cover the metadata step just set.
+        /// </remarks>
+        private PostCreationSummary RunPostCreation(BulkCreateResult result, CopyRules rules)
+        {
+            var summary = new PostCreationSummary();
+            if (result == null || result.CreatedCount == 0)
+            {
+                return summary;
+            }
+
+            var wantMetadata = settings.Settings.AutoDownloadMetadata;
+            var wantBadges = settings.Settings.AutoApplyBadges &&
+                             rules != null &&
+                             rules.RemotePlayPlatform != RemotePlayPlatform.None;
+
+            if (!wantMetadata && !wantBadges)
+            {
+                return summary;
+            }
+
+            var steps = result.CreatedCount * ((wantMetadata ? 1 : 0) + (wantBadges ? 1 : 0));
+            badgeService.FitPolicy = settings.Settings.BadgeFitPolicy;
+
+            var progress = PlayniteApi.Dialogs.ActivateGlobalProgress(
+                args =>
+                {
+                    args.ProgressMaxValue = steps;
+                    double done = 0;
+
+                    if (wantMetadata)
+                    {
+                        var metadataService = new MetadataDownloadService(
+                            PlayniteMetadataProviderSource.Discover(PlayniteApi, logger),
+                            new PlayniteMetadataGateway(PlayniteApi, logger));
+
+                        foreach (var id in result.CreatedIds)
+                        {
+                            if (args.CancelToken.IsCancellationRequested)
+                            {
+                                summary.Canceled = true;
+                                return;
+                            }
+
+                            var game = PlayniteApi.Database.Games.Get(id);
+                            if (game == null)
+                            {
+                                continue;
+                            }
+
+                            args.Text = $"Downloading metadata for {game.Name}...";
+                            summary.Metadata.Add(metadataService.Download(game, args.CancelToken));
+                            args.CurrentProgressValue = ++done;
+                        }
+                    }
+
+                    if (!wantBadges)
+                    {
+                        return;
+                    }
+
+                    foreach (var id in result.CreatedIds)
+                    {
+                        if (args.CancelToken.IsCancellationRequested)
+                        {
+                            summary.Canceled = true;
+                            return;
+                        }
+
+                        // Re-read: the metadata phase above has just changed CoverImage.
+                        var game = PlayniteApi.Database.Games.Get(id);
+                        if (game == null)
+                        {
+                            continue;
+                        }
+
+                        args.Text = $"Applying badge to {game.Name}...";
+                        try
+                        {
+                            summary.Badges.Add(badgeService.Apply(game, rules.RemotePlayPlatform, false));
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.Error(ex, $"Badging \"{game.Name}\" failed.");
+                            summary.Badges.Add(new BadgeOutcome
+                            {
+                                GameId = id,
+                                GameName = game.Name,
+                                Status = BadgeStatus.Failed,
+                                Detail = ex.Message
+                            });
+                        }
+
+                        args.CurrentProgressValue = ++done;
+                    }
+                },
+                new GlobalProgressOptions("Finishing created games...", true)
+                {
+                    IsIndeterminate = false
+                });
+
+            if (progress.Error != null)
+            {
+                // The games themselves were created fine; only the follow-up broke.
+                logger.Error(progress.Error, "Post-creation steps failed.");
+                summary.Canceled = true;
+            }
+
+            return summary;
         }
 
         // ------------------------------------------------------------------- cover badges
@@ -528,7 +773,7 @@ namespace RemotePlayDuplicator
 
         // ------------------------------------------------------------------------ results
 
-        private void ReportResult(BulkCreateResult result)
+        private void ReportResult(BulkCreateResult result, PostCreationSummary post = null)
         {
             if (result.CreatedCount == 0)
             {
@@ -580,8 +825,7 @@ namespace RemotePlayDuplicator
                 message.Append(FormatFailures(result));
             }
 
-            message.AppendLine();
-            message.Append("Next: run Library > Download metadata... on the selected entries.");
+            AppendPostCreation(message, post);
 
             var undo = new MessageBoxOption("Undo", false, false);
             var close = new MessageBoxOption("Close", true, true);
@@ -634,6 +878,72 @@ namespace RemotePlayDuplicator
 
             logger.Info($"Undo removed {removed} game(s).");
             PlayniteApi.Dialogs.ShowMessage($"Removed {removed} created entries.", DialogCaption);
+        }
+
+        /// <summary>
+        /// Summarises the automatic metadata and badge steps, and tells the user what to do
+        /// next when they didn't run or didn't fully succeed.
+        /// </summary>
+        private static void AppendPostCreation(StringBuilder message, PostCreationSummary post)
+        {
+            if (post == null || !post.RanAnything)
+            {
+                message.AppendLine();
+                message.Append("Next: run Library > Download metadata... on the selected entries.");
+                return;
+            }
+
+            if (post.Metadata.Count > 0)
+            {
+                message.AppendLine();
+                var updated = post.Metadata.Count(m => m.Status == MetadataStatus.Updated);
+                message.AppendLine($"Metadata: filled in {updated} of {post.Metadata.Count}.");
+
+                if (post.Metadata.Any(m => m.Status == MetadataStatus.NoProviders))
+                {
+                    message.AppendLine("  No metadata extensions are installed — install one, e.g. IGDB.");
+                }
+                else
+                {
+                    var nothing = post.Metadata.Count(m => m.Status == MetadataStatus.NothingFound);
+                    if (nothing > 0)
+                    {
+                        message.AppendLine($"  {nothing} had no match — check the names and retry.");
+                    }
+
+                    var failed = post.Metadata.Count(m => m.Status == MetadataStatus.Failed);
+                    if (failed > 0)
+                    {
+                        message.AppendLine($"  {failed} failed (see playnite.log).");
+                    }
+                }
+            }
+
+            if (post.Badges.Count > 0)
+            {
+                message.AppendLine();
+                var badged = post.Badges.Count(b => b.Status == BadgeStatus.Badged);
+                message.AppendLine($"Badges: applied to {badged} of {post.Badges.Count}.");
+
+                foreach (var group in post.Badges
+                             .Where(b => b.Status != BadgeStatus.Badged)
+                             .GroupBy(b => b.Status))
+                {
+                    message.AppendLine($"  {DescribeSkip(group.Key)}: {group.Count()}");
+                }
+
+                if (badged < post.Badges.Count)
+                {
+                    message.AppendLine(
+                        "  Re-run \"Apply Remote Play cover badges\" once the missing covers exist.");
+                }
+            }
+
+            if (post.Canceled)
+            {
+                message.AppendLine();
+                message.Append("Finishing steps were cancelled — the created games are unaffected.");
+            }
         }
 
         private static string FormatFailures(BulkCreateResult result)

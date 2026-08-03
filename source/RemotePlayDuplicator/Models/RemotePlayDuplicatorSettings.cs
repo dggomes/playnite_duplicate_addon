@@ -20,6 +20,17 @@ namespace RemotePlayDuplicator.Models
         public bool SelectCreatedGames { get; set; } = true;
 
         /// <summary>
+        /// After creating entries, fill in their metadata using the installed metadata
+        /// extensions.
+        /// </summary>
+        public bool AutoDownloadMetadata { get; set; } = true;
+
+        /// <summary>
+        /// After metadata, badge the covers — only when a Remote Play platform was chosen.
+        /// </summary>
+        public bool AutoApplyBadges { get; set; } = true;
+
+        /// <summary>
         /// How to handle covers that aren't the reference 810x1080 canvas. Strict by default —
         /// skip and report rather than guess at an unfamiliar image.
         /// </summary>
@@ -49,6 +60,8 @@ namespace RemotePlayDuplicator.Models
                 BulkRemoteDefaults = BulkRemoteDefaults?.Clone(),
                 WarnWhenNameExists = WarnWhenNameExists,
                 SelectCreatedGames = SelectCreatedGames,
+                AutoDownloadMetadata = AutoDownloadMetadata,
+                AutoApplyBadges = AutoApplyBadges,
                 BadgeFitPolicy = BadgeFitPolicy,
                 XboxBadgePath = XboxBadgePath,
                 PlayStationBadgePath = PlayStationBadgePath

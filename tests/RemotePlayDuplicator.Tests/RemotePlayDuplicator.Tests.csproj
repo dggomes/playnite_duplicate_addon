@@ -35,6 +35,8 @@
     <Compile Include="../../source/RemotePlayDuplicator/Services/CoverBadgeGeometry.cs" Link="Src/CoverBadgeGeometry.cs" />
     <Compile Include="../../source/RemotePlayDuplicator/Services/CoverBadgeAbstractions.cs" Link="Src/CoverBadgeAbstractions.cs" />
     <Compile Include="../../source/RemotePlayDuplicator/Services/CoverBadgeService.cs" Link="Src/CoverBadgeService.cs" />
+    <Compile Include="../../source/RemotePlayDuplicator/Services/MetadataAbstractions.cs" Link="Src/MetadataAbstractions.cs" />
+    <Compile Include="../../source/RemotePlayDuplicator/Services/MetadataDownloadService.cs" Link="Src/MetadataDownloadService.cs" />
     <Compile Include="../../source/RemotePlayDuplicator/Services/GameCloneService.cs" Link="Src/GameCloneService.cs" />
   </ItemGroup>
 

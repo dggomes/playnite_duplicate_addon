@@ -117,11 +117,18 @@ Once there is a release: download the `.pext`, drag it onto the Playnite window 
 
 ## Usage
 
-### Duplicate one game
+### Duplicate one or more games
 
-Right-click a game → `Remote Play Duplicator` → `Duplicate game...`, enter a name, done. The
-clone keeps the original's launch action and artwork but gets a fresh identity and no play
-history.
+Right-click a game → `Remote Play Duplicator` → `Duplicate game...`, then type names one at a
+time. It keeps asking until you hit Cancel, so making several copies from one template is a
+single trip through the menu.
+
+Each clone keeps the original's launch action but gets a fresh identity and no play history.
+
+If you give the copies **different names** — the usual case for a cloud-gaming template — the
+add-on treats them as distinct games: it asks whether to badge them, clears the template's
+description and artwork, and then downloads their own metadata. A copy that keeps the
+template's exact name is treated as a straight duplicate and inherits everything.
 
 ### Bulk-create remote-play entries
 
@@ -133,17 +140,33 @@ history.
    metadata**, so each new entry can receive its own from a metadata provider.
 5. Pick a **Remote Play badge** platform if you want one (see below).
 6. Click **Create**.
-7. The created entries are selected for you — run `Library > Download metadata...` to fill
-   them in.
 
-### Apply Remote Play cover badges
+Metadata and badges are then applied automatically — see below. Both steps can be turned off
+in settings, in which case the created entries are simply selected for you to run
+`Library > Download metadata...` yourself.
 
-Once your entries have covers, select them and choose
+### What happens after creation
+
+By default, a create run continues straight into two more steps:
+
+1. **Metadata download.** Uses whichever metadata extensions you have installed — IGDB or
+   otherwise. No API key of its own, no second metadata client. Only fields that are still
+   empty get filled, so curated entries are left alone, and your `Remote Play` tag survives a
+   provider that also supplies tags.
+2. **Cover badging.** Runs after metadata, because it needs a downloaded cover to composite
+   onto. Only runs when a Remote Play platform was chosen.
+
+The result dialog reports what each step managed. Anything that couldn't be done — no metadata
+match, a cover that arrived in an unexpected size — is listed rather than silently skipped.
+
+### Apply Remote Play cover badges manually
+
+You can also badge at any time: select entries and choose
 `Remote Play Duplicator > Apply Remote Play cover badges`. Each cover gets the platform badge
 composited into its bottom-right corner and saved as artwork owned by that entry.
 
-The badge platform is remembered from the bulk dialog. If you badge games the add-on didn't
-create, it asks which badge to use.
+The badge platform is remembered from creation. If you badge games the add-on didn't create,
+it asks which badge to use.
 
 A few deliberate behaviours:
 

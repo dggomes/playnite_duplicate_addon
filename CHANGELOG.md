@@ -14,6 +14,16 @@ Not yet verified inside Playnite — see the status note in the README.
 
 ### Added
 
+- **`Duplicate game...` now loops** — it keeps asking for names until you cancel, so several
+  copies from one template take a single trip through the menu. Copies given different names
+  are treated as distinct games: it asks whether to badge them and clears the template's
+  description and artwork so their own metadata can be downloaded.
+- **Automatic metadata download after creation** — drives the metadata extensions you already
+  have installed via the SDK's `MetadataPlugin` / `OnDemandMetadataProvider` API. No API key
+  and no second metadata client. Only empty fields are filled; tags are merged rather than
+  replaced, so the `Remote Play` tag survives.
+- **Automatic badging after metadata**, since badging needs a downloaded cover to composite
+  onto. Both steps are toggleable in settings.
 - **Remote Play cover badges** (#3) — `Apply Remote Play cover badges` composites an Xbox or
   PlayStation badge onto a game's downloaded cover at the validated 810×1080 geometry, saves
   it as artwork owned by that game, and records what it did
@@ -35,8 +45,9 @@ Not yet verified inside Playnite — see the status note in the README.
 - Progress dialog, result summary, and **Undo** for bulk runs
 - Auto-selection of created entries in library view, ready for metadata download
 - Optional tag / source / platform assignment, reusing existing library objects
-- 99 unit tests covering the parser, copy-rule presets, clone field mapping, badge geometry,
-  alpha compositing, media ownership, idempotency, and non-destructive failure
+- 119 unit tests covering the parser, copy-rule presets, clone field mapping, badge geometry,
+  alpha compositing, media ownership, idempotency, non-destructive failure, and metadata
+  field resolution across multiple providers
 - `build/package.ps1` for Release + `.pext` packaging
 - Project documentation: implementation plan, development guide, and verified Playnite SDK notes
 - `NOTICE.md` — non-affiliation statement, trademark attributions, and third-party asset
