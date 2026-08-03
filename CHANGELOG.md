@@ -8,6 +8,17 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.7.1] — 2026-08-03
+
+### Fixed
+
+- **The choice dialogs laid out wrong.** They set `SizeToContent` and `ResizeMode` on a window
+  from `Dialogs.CreateWindow`, which carries Playnite's custom chrome as a control template —
+  so WPF measured the template instead of the content. They now use an explicit size and a
+  scrolling container, matching the create dialog that renders correctly.
+- Prompts that Playnite sizes its own window to are now one short line, with the context moved
+  into the caption, so the window can't be stretched by its own message.
+
 ## [0.7.0] — 2026-08-03
 
 ### Changed
@@ -261,6 +272,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.7.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.1
 [0.7.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.0
 [0.6.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.1
 [0.6.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.0
