@@ -288,12 +288,18 @@ namespace LibraryEntryDuplicator.UI
             // ---------------------------------------------------------------------- layout
 
             var grid = new Grid { Margin = new Thickness(16) };
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // template
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // hint
+
+            // The rows size to their content rather than claiming a fixed share of the window.
+            // A star height reserved the same space whether there were two rows or twenty,
+            // leaving a large gap under a short list while squeezing the options below it.
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // rows
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // row tools
+
+            // The options take whatever is left, so they get the room the gap was wasting.
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // buttons
 
             var templateLabel = Theme.Text("Template: " + templateName);
             templateLabel.FontWeight = FontWeights.Bold;
@@ -307,6 +313,9 @@ namespace LibraryEntryDuplicator.UI
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                // Grows with the list, then scrolls — so a long list can't push the options
+                // and buttons off the bottom of the window.
+                MaxHeight = 320,
                 Content = rowPanel
             }, 2));
 

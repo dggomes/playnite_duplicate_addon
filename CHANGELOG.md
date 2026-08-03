@@ -16,6 +16,11 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 First stable release. Verified end to end in a real Playnite library: entries created,
 metadata downloaded from IGDB, covers badged, platforms switched.
 
+The entry rows in the create dialog size to their content. They previously claimed a fixed
+share of the window whatever the list length, which left a large gap under a short list while
+squeezing the options below it — the copy-rule section was scrolling and clipped. The options
+now take that space instead, and the rows scroll only once the list outgrows them.
+
 Everything below is the accumulated 0.x history, kept because the copy-rule defaults and the
 badge behaviour changed several times along the way.
 
