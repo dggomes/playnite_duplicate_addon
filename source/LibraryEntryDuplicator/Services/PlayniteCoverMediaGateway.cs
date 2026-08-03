@@ -45,8 +45,15 @@ namespace LibraryEntryDuplicator.Services
         /// </summary>
         /// <remarks>
         /// Re-reads the game from the database rather than mutating a caller-held instance,
-        /// so this can't write back a stale snapshot of the rest of the record. Playnite
-        /// deletes the previously referenced cover file as part of Update — which is correct
+        /// so this can't write back a stale snapshot of the rest of the record.
+        ///
+        /// It then writes to a <em>copy</em>, because the instance the database hands out is
+        /// the one Playnite's UI is data-bound to. Setting a property on it from a background
+        /// thread raises PropertyChanged across threads and corrupts the library view's
+        /// ListCollectionView, which then throws on the next click. Playnite's own metadata
+        /// downloader clones for the same reason.
+        ///
+        /// Playnite deletes the previously referenced cover file as part of Update — correct
         /// here, since the unbadged original has already been preserved in plugin user data.
         /// </remarks>
         public void SetCover(Guid gameId, string coverDatabasePath)
@@ -57,8 +64,9 @@ namespace LibraryEntryDuplicator.Services
                 throw new InvalidOperationException($"Game {gameId} is no longer in the database.");
             }
 
-            game.CoverImage = coverDatabasePath;
-            api.Database.Games.Update(game);
+            var update = game.GetCopy();
+            update.CoverImage = coverDatabasePath;
+            api.Database.Games.Update(update);
         }
     }
 }

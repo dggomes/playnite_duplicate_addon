@@ -560,54 +560,60 @@ namespace LibraryEntryDuplicator
 
             var auto = new MessageBoxOption("Use entry names", true, false);
             var titled = new MessageBoxOption("Correct each title", false, false);
+            var pick = new MessageBoxOption("Pick each match", false, false);
             var cancel = new MessageBoxOption("Cancel", false, true);
 
             var mode = PlayniteApi.Dialogs.ShowMessage(
                 $"Finish {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.\n\n" +
-                "Metadata providers match on title alone, so an ambiguous name like \"Avatar\" " +
-                "can land on the wrong game.\n\n" +
-                "Correct each title lets you give the exact official title to search for. The " +
-                "entry keeps its own name either way.",
+                "Use entry names \u2014 match automatically on each entry's name.\n\n" +
+                "Correct each title \u2014 give the exact official title to search for. Fixes an " +
+                "ambiguous name landing on the wrong game, without renaming the entry.\n\n" +
+                "Pick each match \u2014 open Playnite's own game editor for each entry, where " +
+                "Download Metadata lets you search and choose from the results. Covers are " +
+                "badged afterwards.",
                 DialogCaption,
                 System.Windows.MessageBoxImage.Question,
-                new List<MessageBoxOption> { auto, titled, cancel });
+                new List<MessageBoxOption> { auto, titled, pick, cancel });
 
             if (mode == null || mode == cancel)
             {
                 return;
             }
 
-            // Collect every correction up front, on the UI thread, before any work starts.
-            // Nothing slow or networked happens while these dialogs are open.
+            var targets = games;
             var searchNames = new Dictionary<Guid, string>();
+
             if (mode == titled)
             {
+                // Collected up front on the UI thread, with nothing slow running behind them.
                 for (var i = 0; i < games.Count; i++)
                 {
-                    var game = games[i];
                     var prompt = PlayniteApi.Dialogs.SelectString(
-                        $"Official title to search for.\n\nThe entry stays named \"{game.Name}\".",
+                        $"Official title to search for.\n\nThe entry stays named \"{games[i].Name}\".",
                         $"Title {i + 1} of {games.Count}",
-                        game.Name);
+                        games[i].Name);
 
-                    if (!prompt.Result)
+                    if (prompt.Result)
                     {
-                        // Cancelling one title skips that entry, not the whole run.
-                        continue;
+                        searchNames[games[i].Id] = prompt.SelectedString;
                     }
-
-                    searchNames[game.Id] = prompt.SelectedString;
                 }
 
                 if (searchNames.Count == 0)
                 {
                     return;
                 }
-            }
 
-            var targets = mode == titled
-                ? games.Where(g => searchNames.ContainsKey(g.Id)).ToList()
-                : games;
+                targets = games.Where(g => searchNames.ContainsKey(g.Id)).ToList();
+            }
+            else if (mode == pick)
+            {
+                targets = OpenEditorForEach(games);
+                if (targets.Count == 0)
+                {
+                    return;
+                }
+            }
 
             // Badging is opt-in, so only ask when nothing is already recorded.
             var recorded = targets
@@ -623,7 +629,9 @@ namespace LibraryEntryDuplicator
             var summary = RunFinishing(
                 targets.Select(g => g.Id).ToList(),
                 platform,
-                wantMetadata: true,
+                // The editor path has just done the metadata by hand; re-running it would only
+                // fill gaps the user chose to leave.
+                wantMetadata: mode != pick,
                 wantBadges: platform != RemotePlayPlatform.None ||
                             recorded.Any(p => p != RemotePlayPlatform.None),
                 progressTitle: $"Finishing {targets.Count} entr{(targets.Count == 1 ? "y" : "ies")}...",
@@ -633,16 +641,66 @@ namespace LibraryEntryDuplicator
             message.AppendLine($"Finished {targets.Count} selected entr{(targets.Count == 1 ? "y" : "ies")}.");
             AppendPostCreation(message, summary);
 
-            if (summary.Metadata.Any(m => m.Status == MetadataStatus.NothingFound))
+            if (mode != pick && summary.Metadata.Any(m => m.Status == MetadataStatus.NothingFound))
             {
                 message.AppendLine();
                 message.Append(
-                    "For anything still unmatched, Playnite's own game edit dialog has a " +
-                    "metadata search that lets you pick a result directly.");
+                    "For anything still unmatched, re-run this and choose \"Pick each match\".");
             }
 
             PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
         }
+
+        /// <summary>
+        /// Opens Playnite's own game editor for each entry so the user can search metadata and
+        /// choose from the results.
+        /// </summary>
+        /// <remarks>
+        /// Metadata plugins expose no candidate search \u2014 a MetadataPlugin only ever hands back
+        /// the single match it settled on, so an add-on has nothing to populate a picker with.
+        /// The one real result picker is the one inside Playnite's editor, and OpenEditDialog is
+        /// the supported way to reach it. Driving a provider's own picker instead (the
+        /// interactive request mode) froze the app, which is why this goes through Playnite's
+        /// UI rather than around it.
+        /// </remarks>
+        private List<Game> OpenEditorForEach(List<Game> games)
+        {
+            var edited = new List<Game>();
+
+            for (var i = 0; i < games.Count; i++)
+            {
+                var game = games[i];
+
+                if (games.Count > 1)
+                {
+                    var proceed = PlayniteApi.Dialogs.ShowMessage(
+                        $"Opening the editor for \"{game.Name}\" ({i + 1} of {games.Count}).\n\n" +
+                        "Use Download Metadata inside it to search and pick the right game, " +
+                        "then save.",
+                        DialogCaption,
+                        System.Windows.MessageBoxButton.OKCancel,
+                        System.Windows.MessageBoxImage.Information);
+
+                    if (proceed != System.Windows.MessageBoxResult.OK)
+                    {
+                        break;
+                    }
+                }
+
+                try
+                {
+                    PlayniteApi.MainView.OpenEditDialog(game.Id);
+                    edited.Add(game);
+                }
+                catch (Exception ex)
+                {
+                    logger.Error(ex, $"Could not open the editor for \"{game.Name}\".");
+                }
+            }
+
+            return edited;
+        }
+
 
         // ------------------------------------------------------------------- cover badges
 

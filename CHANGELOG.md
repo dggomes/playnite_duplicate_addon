@@ -8,6 +8,53 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.6.0] — 2026-08-03
+
+### Fixed
+
+- **Playnite could crash on the next click after a metadata or badge run**, with an
+  `ArgumentOutOfRangeException` deep in WPF's `ListCollectionView` — no frames from this add-on
+  and often tens of seconds later, which made it look unrelated.
+
+  Cause: `Database.Games.Get(id)` returns the live instance Playnite's UI is data-bound to, and
+  this add-on was writing to it directly from the background thread that
+  `ActivateGlobalProgress` runs on. That raises `PropertyChanged` across threads into a bound
+  collection view, whose index then goes stale.
+
+  Everything is now applied to a copy, which is what gets persisted — the same approach
+  Playnite's own metadata downloader takes, for the same reason.
+
+### Added
+
+- **`Pick each match`** when finishing entries — opens Playnite's own game editor for each
+  entry, where `Download Metadata` gives you a real search with a list of results to choose
+  from. Covers are badged afterwards.
+
+  This is the only way an add-on can offer a result picker. Metadata plugins expose no
+  candidate search: `MetadataPlugin` hands back the single match it settled on and nothing
+  else, so there is no list for a plugin to display. The one real picker lives inside
+  Playnite's editor, reached via `IMainViewAPI.OpenEditDialog`.
+
+`Download metadata and badge covers` now offers three modes: **Use entry names**,
+**Correct each title**, and **Pick each match**.
+
+## [0.5.2] — 2026-08-03
+
+### Added
+
+- **`Pick each match`** when finishing entries — opens Playnite's own game editor for each
+  entry, where `Download Metadata` gives you a real search with a list of results to choose
+  from. Covers are badged afterwards.
+
+  This is the only way an add-on can offer a result picker. Metadata plugins expose no
+  candidate search: `MetadataPlugin` hands back the single match it settled on and nothing
+  else, so there is no list for a plugin to display. The one real picker lives inside
+  Playnite's editor, and `IMainViewAPI.OpenEditDialog` is the supported way to reach it —
+  unlike driving a provider's own picker, which froze the app in 0.5.0.
+
+`Download metadata and badge covers` now offers three modes: **Use entry names**,
+**Correct each title**, and **Pick each match**.
+
 ## [0.5.1] — 2026-08-03
 
 ### Fixed
@@ -177,6 +224,8 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.6.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.0
+[0.5.2]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.2
 [0.5.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.1
 [0.5.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.4.0
