@@ -29,7 +29,7 @@ namespace LibraryEntryDuplicator
         private readonly IBadgeLedger badgeLedger;
         private readonly CoverBadgeService badgeService;
 
-        public override Guid Id { get; } = Guid.Parse("8133c73f-d33b-4dab-9fb3-c72d520f9856");
+        public override Guid Id { get; } = Guid.Parse("c8f78bcb-0f69-41fb-813b-e553a71f21f7");
 
         public LibraryEntryDuplicator(IPlayniteAPI api) : base(api)
         {
@@ -76,8 +76,8 @@ namespace LibraryEntryDuplicator
             yield return new GameMenuItem
             {
                 Description = args.Games.Count == 1
-                    ? "Duplicate game..."
-                    : $"Duplicate {args.Games.Count} games...",
+                    ? "Duplicate entry..."
+                    : $"Duplicate {args.Games.Count} entries...",
                 MenuSection = MenuSection,
                 Action = a => SafeRun(() => DuplicateGames(a.Games))
             };
@@ -92,6 +92,13 @@ namespace LibraryEntryDuplicator
                     Action = a => SafeRun(() => BulkCreate(a.Games[0]))
                 };
             }
+
+            yield return new GameMenuItem
+            {
+                Description = "Download metadata and badge covers",
+                MenuSection = MenuSection,
+                Action = a => SafeRun(() => FinishEntries(a.Games))
+            };
 
             yield return new GameMenuItem
             {
@@ -126,7 +133,7 @@ namespace LibraryEntryDuplicator
             }
 
             var confirm = PlayniteApi.Dialogs.ShowMessage(
-                $"Create a copy of each of the {templates.Count} selected games?",
+                $"Create a copy of each of the {templates.Count} selected entries?",
                 DialogCaption,
                 System.Windows.MessageBoxButton.YesNo,
                 System.Windows.MessageBoxImage.Question);
@@ -159,15 +166,15 @@ namespace LibraryEntryDuplicator
             while (true)
             {
                 var caption = names.Count == 0
-                    ? "Duplicate game"
-                    : $"Duplicate game ({names.Count} so far — Cancel to finish)";
+                    ? "Duplicate entry"
+                    : $"Duplicate entry ({names.Count} so far — Cancel to finish)";
 
                 var suggestion = names.Count == 0
                     ? template.Name + " (Copy)"
                     : string.Empty;
 
                 var prompt = PlayniteApi.Dialogs.SelectString(
-                    "New game name", caption, suggestion);
+                    "New entry name", caption, suggestion);
                 if (!prompt.Result)
                 {
                     break;
@@ -414,23 +421,43 @@ namespace LibraryEntryDuplicator
         /// </remarks>
         private PostCreationSummary RunPostCreation(BulkCreateResult result, CopyRules rules)
         {
-            var summary = new PostCreationSummary();
             if (result == null || result.CreatedCount == 0)
             {
-                return summary;
+                return new PostCreationSummary();
             }
 
-            var wantMetadata = settings.Settings.AutoDownloadMetadata;
-            var wantBadges = settings.Settings.AutoApplyBadges &&
-                             rules != null &&
-                             rules.RemotePlayPlatform != RemotePlayPlatform.None;
+            return RunFinishing(
+                result.CreatedIds,
+                rules?.RemotePlayPlatform ?? RemotePlayPlatform.None,
+                settings.Settings.AutoDownloadMetadata,
+                settings.Settings.AutoApplyBadges &&
+                    (rules?.RemotePlayPlatform ?? RemotePlayPlatform.None) != RemotePlayPlatform.None,
+                "Finishing created entries...");
+        }
 
-            if (!wantMetadata && !wantBadges)
+        /// <summary>
+        /// Downloads metadata for the given entries, then badges their covers.
+        /// </summary>
+        /// <remarks>
+        /// Shared by the automatic post-creation chain and the manual
+        /// <c>Download metadata and badge covers</c> command, so re-running by hand does
+        /// exactly what creation would have done. Badging re-reads each game from the database
+        /// so it sees the cover the metadata phase just set.
+        /// </remarks>
+        private PostCreationSummary RunFinishing(
+            List<Guid> ids,
+            RemotePlayPlatform platform,
+            bool wantMetadata,
+            bool wantBadges,
+            string progressTitle)
+        {
+            var summary = new PostCreationSummary();
+            if (ids == null || ids.Count == 0 || (!wantMetadata && !wantBadges))
             {
                 return summary;
             }
 
-            var steps = result.CreatedCount * ((wantMetadata ? 1 : 0) + (wantBadges ? 1 : 0));
+            var steps = ids.Count * ((wantMetadata ? 1 : 0) + (wantBadges ? 1 : 0));
             badgeService.FitPolicy = settings.Settings.BadgeFitPolicy;
 
             var progress = PlayniteApi.Dialogs.ActivateGlobalProgress(
@@ -445,7 +472,7 @@ namespace LibraryEntryDuplicator
                             PlayniteMetadataProviderSource.Discover(PlayniteApi, logger),
                             new PlayniteMetadataGateway(PlayniteApi, logger));
 
-                        foreach (var id in result.CreatedIds)
+                        foreach (var id in ids)
                         {
                             if (args.CancelToken.IsCancellationRequested)
                             {
@@ -460,7 +487,14 @@ namespace LibraryEntryDuplicator
                             }
 
                             args.Text = $"Downloading metadata for {game.Name}...";
-                            summary.Metadata.Add(metadataService.Download(game, args.CancelToken));
+                            var outcome = metadataService.Download(game, args.CancelToken);
+                            summary.Metadata.Add(outcome);
+                            logger.Info(
+                                $"Metadata for \"{game.Name}\": {outcome.Status}" +
+                                (outcome.FieldsSet.Count > 0
+                                    ? $" ({outcome.FieldsSet.Count} fields from {outcome.Source})"
+                                    : string.Empty) +
+                                (string.IsNullOrEmpty(outcome.Detail) ? string.Empty : $" — {outcome.Detail}"));
                             args.CurrentProgressValue = ++done;
                         }
                     }
@@ -470,7 +504,7 @@ namespace LibraryEntryDuplicator
                         return;
                     }
 
-                    foreach (var id in result.CreatedIds)
+                    foreach (var id in ids)
                     {
                         if (args.CancelToken.IsCancellationRequested)
                         {
@@ -488,7 +522,7 @@ namespace LibraryEntryDuplicator
                         args.Text = $"Applying badge to {game.Name}...";
                         try
                         {
-                            summary.Badges.Add(badgeService.Apply(game, rules.RemotePlayPlatform, false));
+                            summary.Badges.Add(badgeService.Apply(game, platform, false));
                         }
                         catch (Exception ex)
                         {
@@ -505,7 +539,7 @@ namespace LibraryEntryDuplicator
                         args.CurrentProgressValue = ++done;
                     }
                 },
-                new GlobalProgressOptions("Finishing created games...", true)
+                new GlobalProgressOptions(progressTitle, true)
                 {
                     IsIndeterminate = false
                 });
@@ -518,6 +552,54 @@ namespace LibraryEntryDuplicator
             }
 
             return summary;
+        }
+
+        /// <summary>
+        /// Runs the full finishing chain — metadata, then badges — over an existing selection.
+        /// </summary>
+        /// <remarks>
+        /// The manual counterpart to what creation does automatically. It exists because the
+        /// two steps are order-dependent: badging needs a cover, so if metadata didn't produce
+        /// one at creation time (no provider match, a provider outage, or the automatic steps
+        /// switched off) the badge step correctly skips, and there has to be a way to pick both
+        /// up again afterwards without recreating the entries.
+        /// </remarks>
+        private void FinishEntries(List<Game> games)
+        {
+            if (games == null || games.Count == 0)
+            {
+                return;
+            }
+
+            // Badging is opt-in, so only offer it for entries that don't already have a
+            // platform recorded — and let the user decline outright.
+            var platform = RemotePlayPlatform.None;
+            var recorded = games
+                .Select(g => badgeLedger.Get(g.Id)?.Platform ?? RemotePlayPlatform.None)
+                .Where(p => p != RemotePlayPlatform.None)
+                .ToList();
+
+            if (recorded.Count == games.Count && recorded.Distinct().Count() == 1)
+            {
+                platform = recorded[0];
+            }
+            else
+            {
+                platform = AskBadgePlatform(games.Count);
+            }
+
+            var summary = RunFinishing(
+                games.Select(g => g.Id).ToList(),
+                platform,
+                wantMetadata: true,
+                wantBadges: platform != RemotePlayPlatform.None,
+                progressTitle: $"Finishing {games.Count} entr{(games.Count == 1 ? "y" : "ies")}...");
+
+            var message = new StringBuilder();
+            message.AppendLine($"Finished {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.");
+            AppendPostCreation(message, summary);
+
+            PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
         }
 
         // ------------------------------------------------------------------- cover badges

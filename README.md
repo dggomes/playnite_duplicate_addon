@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.2.0 preview.** Builds clean with 122 passing unit tests. Being actively tested
+> **Status: v0.3.0 preview.** Builds clean with 122 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -51,6 +51,7 @@ Right-click a game
 └── Duplicate Entry
     ├── Duplicate entry...
     ├── Create multiple copies...
+    ├── Download metadata and badge covers
     ├── Apply cover badges
     └── Advanced
         └── Regenerate cover badges
@@ -100,6 +101,20 @@ you, ready to run `Library > Download metadata...` yourself.
 The result dialog reports what each step managed. Anything that couldn't be done is listed
 rather than silently skipped, and there's an **Undo** that removes exactly what the run created.
 
+### Re-running the finishing steps
+
+The two steps are order-dependent: badging needs a cover, so if metadata didn't produce one at
+creation time, badging correctly skips.
+
+Select the entries and choose **`Download metadata and badge covers`** to pick both up
+afterwards, without recreating anything. Use it when metadata found no match first time, a
+provider was down, or you had the automatic steps switched off.
+
+`Apply cover badges` does the badge step alone, for entries that already have covers.
+
+If a run finds no metadata, `%AppData%\Playnite\playnite.log` says why — the add-on logs which
+providers it found and what each entry returned.
+
 ## Cover badges (optional)
 
 This is the one cloud-gaming-specific feature, and it's entirely opt-in. It composites a
@@ -135,6 +150,10 @@ Playnite 11 support is a later compatibility phase — see the plan's §19.
 
 Download the `.pext` from [Releases](https://github.com/dggomes/playnite_duplicate_addon/releases),
 drag it onto the Playnite window (or `Add-ons > Install from file`), and restart.
+
+> **Upgrading from 0.2.0 or earlier: uninstall the old add-on first.** The extension Id changed
+> in 0.3.0, so Playnite treats 0.3.0 as a separate extension and would otherwise show both with
+> duplicate menu entries.
 
 To build from source instead:
 

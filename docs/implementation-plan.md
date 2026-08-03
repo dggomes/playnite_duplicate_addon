@@ -472,7 +472,7 @@ portable.
 ## 13. Extension manifest
 
 ```yaml
-Id: RemotePlayDuplicator_<guid>   # kept stable across the rename — see extension.yaml
+Id: LibraryEntryDuplicator_<guid>
 Name: Library Entry Duplicator
 Author: Daniel Gomes
 Version: 0.1.0
