@@ -4,6 +4,11 @@ SDK facts verified 2026-08-03 against Playnite source, API docs, and NuGet.
 Supporting detail in [`sdk-notes.md`](sdk-notes.md); build environment in
 [`development.md`](development.md).
 
+> Platform and product names throughout this document (Xbox, PlayStation, GeForce NOW, Steam,
+> Better xCloud, Moonlight, …) describe what the add-on interoperates with. This is an
+> independent, unofficial project with no affiliation to any of them — see
+> [`NOTICE.md`](../NOTICE.md).
+
 ## 0. Development environment
 
 Playnite, Toolbox.exe, and .NET Framework WPF XAML compilation are all **Windows-only**. Every

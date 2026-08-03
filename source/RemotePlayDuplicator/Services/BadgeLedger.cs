@@ -141,6 +141,12 @@ namespace RemotePlayDuplicator.Services
     /// Resolves badge assets shipped alongside the extension, with optional per-platform
     /// overrides from settings.
     /// </summary>
+    /// <remarks>
+    /// The shipped images carry third-party trademarks owned by Microsoft and Sony, and are
+    /// not covered by this project's licence — see NOTICE.md. The override path is checked
+    /// first precisely so users and redistributors can substitute their own artwork without
+    /// touching any code.
+    /// </remarks>
     public class BadgeAssetProvider : IBadgeAssetProvider
     {
         private readonly string resourcesDirectory;

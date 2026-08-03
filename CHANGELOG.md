@@ -39,6 +39,9 @@ Not yet verified inside Playnite — see the status note in the README.
   alpha compositing, media ownership, idempotency, and non-destructive failure
 - `build/package.ps1` for Release + `.pext` packaging
 - Project documentation: implementation plan, development guide, and verified Playnite SDK notes
+- `NOTICE.md` — non-affiliation statement, trademark attributions, and third-party asset
+  provenance, including that the bundled Xbox/PlayStation badges are not covered by this
+  project's MIT licence
 - MIT license, `.gitignore`, contribution guide
 
 [Unreleased]: https://github.com/dggomes/playnite_duplicate_addon/commits/main

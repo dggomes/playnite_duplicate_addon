@@ -157,7 +157,8 @@ A few deliberate behaviours:
   the cover it had; the run continues and reports what was skipped and why.
 
 Badge artwork ships with the add-on. You can point at your own PNGs in settings — the shipped
-ones are 261×282 with transparency.
+ones are 261×282 with transparency. The bundled images carry third-party trademarks; see
+[Trademarks and affiliation](#trademarks-and-affiliation).
 
 **Back up your Playnite profile before your first large bulk run.** `Playnite > Settings >
 Backup`.
@@ -197,6 +198,19 @@ profile; the plan's §15 test matrix is the checklist.
 
 ## License
 
-[MIT](LICENSE) © Daniel Gomes
+Source code is [MIT licensed](LICENSE) © 2026 Daniel Gomes.
 
-Not affiliated with Playnite, Microsoft, or any cloud gaming provider.
+## Trademarks and affiliation
+
+**This is an independent, unofficial community project.** It is not affiliated with,
+authorised by, endorsed by, or connected to Playnite, Microsoft (Xbox, Xbox Cloud Gaming),
+Sony Interactive Entertainment (PlayStation), NVIDIA (GeForce NOW), Valve (Steam), Better
+xCloud, Moonlight, or any other platform, storefront or metadata provider.
+
+All product names, logos and brands are the property of their respective owners, and are used
+here **only** to describe what this add-on interoperates with.
+
+The bundled Xbox and PlayStation badge images incorporate third-party trademarks and are
+**not** covered by this project's MIT licence — see [`NOTICE.md`](NOTICE.md) before
+redistributing or forking. You can point the add-on at your own badge images instead; nothing
+depends on the shipped files.
