@@ -517,10 +517,95 @@ namespace LibraryEntryDuplicator.Tests
             Assert.Equal("Halo Infinite", outcome.GameName);
         }
 
+        // ------------------------------------------------------------------ switch / remove
+
+        [Fact]
+        public void RemovingABadgeRestoresTheOriginalCover()
+        {
+            var game = GameWithCover();
+            var service = Service();
+            service.Apply(game, RemotePlayPlatform.None, regenerate: false);
+            game.CoverImage = ledger.Get(game.Id).BadgedCoverDatabasePath;
+
+            var outcome = service.Remove(game);
+
+            Assert.Equal(BadgeStatus.Badged, outcome.Status);
+            Assert.Equal("badge removed", outcome.Detail);
+
+            // The restored cover comes from the preserved pristine file, owned by this game.
+            var restore = gateway.Added.Last();
+            Assert.Equal(game.Id, restore.Value);
+            Assert.Equal(ledger.Get(game.Id).OriginalCoverFile, restore.Key);
+            Assert.Equal(2, gateway.CoversSet.Count);
+        }
+
+        [Fact]
+        public void RemovingClearsTheRecordedBadgeAndPlatform()
+        {
+            var game = GameWithCover();
+            var service = Service();
+            service.Apply(game, RemotePlayPlatform.None, regenerate: false);
+            game.CoverImage = ledger.Get(game.Id).BadgedCoverDatabasePath;
+
+            service.Remove(game);
+
+            var record = ledger.Get(game.Id);
+            Assert.Null(record.BadgedCoverDatabasePath);
+            Assert.Equal(RemotePlayPlatform.None, record.Platform);
+        }
+
+        [Fact]
+        public void RemovingAnUnbadgedEntryIsANoOp()
+        {
+            var game = GameWithCover();
+
+            var outcome = Service().Remove(game);
+
+            Assert.Equal(BadgeStatus.SkippedAlreadyBadged, outcome.Status);
+            Assert.Empty(gateway.CoversSet);
+        }
+
+        [Fact]
+        public void RemovingFailsCleanlyWhenTheOriginalIsGone()
+        {
+            var game = GameWithCover();
+            var service = Service();
+            service.Apply(game, RemotePlayPlatform.None, regenerate: false);
+            game.CoverImage = ledger.Get(game.Id).BadgedCoverDatabasePath;
+            File.Delete(ledger.Get(game.Id).OriginalCoverFile);
+
+            var outcome = service.Remove(game);
+
+            Assert.Equal(BadgeStatus.Failed, outcome.Status);
+            Assert.Contains("no longer available", outcome.Detail);
+            Assert.Single(gateway.CoversSet);
+        }
+
+        [Fact]
+        public void SwitchingPlatformCompositesFromThePristineOriginal()
+        {
+            // Otherwise switching Xbox to PlayStation would stack a second badge on the first.
+            var game = GameWithCover(platform: RemotePlayPlatform.Xbox);
+            var service = Service();
+            service.Apply(game, RemotePlayPlatform.Xbox, regenerate: false);
+
+            var pristine = ledger.Get(game.Id).OriginalCoverFile;
+            game.CoverImage = ledger.Get(game.Id).BadgedCoverDatabasePath;
+            codec.Images[pristine] = codec.Images.First(kv => kv.Key.Contains("cover-")).Value;
+            codec.Decoded.Clear();
+
+            var outcome = service.Apply(game, RemotePlayPlatform.PlayStation, regenerate: true);
+
+            Assert.Equal(BadgeStatus.Badged, outcome.Status);
+            Assert.Contains(pristine, codec.Decoded);
+            Assert.Equal(RemotePlayPlatform.PlayStation, ledger.Get(game.Id).Platform);
+        }
+
         [Fact]
         public void RejectsANullGame()
         {
             Assert.Throws<ArgumentNullException>(() => Service().Apply(null, RemotePlayPlatform.Xbox, false));
+            Assert.Throws<ArgumentNullException>(() => Service().Remove(null));
         }
     }
 }

@@ -156,6 +156,60 @@ namespace LibraryEntryDuplicator.Services
         }
 
         /// <summary>
+        /// Puts a badged game back to its original unbadged cover.
+        /// </summary>
+        /// <remarks>
+        /// Only possible because the pristine original is preserved at badge time — Playnite
+        /// deletes the previous cover file whenever CoverImage changes, so without that copy
+        /// the unbadged artwork would be long gone.
+        /// </remarks>
+        public BadgeOutcome Remove(Game game)
+        {
+            if (game == null)
+            {
+                throw new ArgumentNullException(nameof(game));
+            }
+
+            var record = ledger.Get(game.Id);
+            if (record == null || string.IsNullOrEmpty(record.BadgedCoverDatabasePath))
+            {
+                return Skip(game, BadgeStatus.SkippedAlreadyBadged, "no badge to remove");
+            }
+
+            if (string.IsNullOrEmpty(record.OriginalCoverFile) || !File.Exists(record.OriginalCoverFile))
+            {
+                return Fail(game, "the original unbadged cover is no longer available");
+            }
+
+            try
+            {
+                var restored = media.AddFile(record.OriginalCoverFile, game.Id);
+                if (string.IsNullOrEmpty(restored))
+                {
+                    return Fail(game, "the original cover could not be restored");
+                }
+
+                media.SetCover(game.Id, restored);
+
+                record.BadgedCoverDatabasePath = null;
+                record.Platform = RemotePlayPlatform.None;
+                ledger.Save(record);
+
+                return new BadgeOutcome
+                {
+                    GameId = game.Id,
+                    GameName = game.Name,
+                    Status = BadgeStatus.Badged,
+                    Detail = "badge removed"
+                };
+            }
+            catch (Exception ex)
+            {
+                return Fail(game, ex.Message);
+            }
+        }
+
+        /// <summary>
         /// Picks the image to composite onto: the preserved original when we have one,
         /// otherwise the game's current cover.
         /// </summary>

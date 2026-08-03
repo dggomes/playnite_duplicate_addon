@@ -31,6 +31,11 @@ namespace LibraryEntryDuplicator.Models
         public bool AutoApplyBadges { get; set; } = true;
 
         /// <summary>
+        /// Which matching mode the create dialogs start on.
+        /// </summary>
+        public FinishMode DefaultFinishMode { get; set; } = FinishMode.PickMatches;
+
+        /// <summary>
         /// Tag automatically added to entries that carry a Remote Play badge. Blank disables it.
         /// </summary>
         /// <remarks>
@@ -83,6 +88,7 @@ namespace LibraryEntryDuplicator.Models
                 SelectCreatedGames = SelectCreatedGames,
                 AutoDownloadMetadata = AutoDownloadMetadata,
                 AutoApplyBadges = AutoApplyBadges,
+                DefaultFinishMode = DefaultFinishMode,
                 BadgeFitPolicy = BadgeFitPolicy,
                 RemotePlayTag = RemotePlayTag,
                 TagWithPlatformName = TagWithPlatformName,
