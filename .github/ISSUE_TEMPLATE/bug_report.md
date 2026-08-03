@@ -17,7 +17,7 @@ labels: bug
 **Versions**
 
 - Playnite:
-- Remote Play Duplicator:
+- Library Entry Duplicator:
 
 **Log**
 

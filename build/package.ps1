@@ -49,6 +49,18 @@ Write-Host 'Packing .pext...' -ForegroundColor Cyan
 & $ToolboxPath pack $buildOutput $OutputDir
 if ($LASTEXITCODE -ne 0) { throw 'Toolbox pack failed.' }
 
+# Toolbox names the package after the manifest Id, which is deliberately still the add-on's
+# original name so existing installs update in place rather than being orphaned. Nothing on
+# the install path parses the filename, so rename it to something users will recognise.
+$manifest = Get-Content (Join-Path $buildOutput 'extension.yaml')
+$version = ($manifest | Select-String '^Version:\s*(.+)$').Matches.Groups[1].Value.Trim()
+$friendly = "LibraryEntryDuplicator_$($version -replace '\.', '_').pext"
+
 Get-ChildItem $OutputDir -Filter *.pext | ForEach-Object {
-    Write-Host "Packed: $($_.FullName)" -ForegroundColor Green
+    $target = Join-Path $OutputDir $friendly
+    if ($_.FullName -ne $target) {
+        Move-Item -Path $_.FullName -Destination $target -Force
+    }
+
+    Write-Host "Packed: $target" -ForegroundColor Green
 }

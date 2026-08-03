@@ -8,7 +8,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <Version>0.1.0</Version>
     <Authors>Daniel Gomes</Authors>
-    <Product>Remote Play Duplicator</Product>
+    <Product>Library Entry Duplicator</Product>
     <Description>Playnite add-on that duplicates game entries and bulk-creates remote-play copies from one template.</Description>
   </PropertyGroup>
 
