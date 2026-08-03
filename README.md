@@ -171,7 +171,7 @@ bundled images carry third-party trademarks — see
 
 | | |
 |---|---|
-| Playnite | 10.x — **must ship SDK 6.16 or newer**; older builds refuse to load the add-on |
+| Playnite | 10.x — **must ship SDK 6.13 or newer**; older builds refuse to load the add-on |
 | Runtime | .NET Framework 4.6.2 |
 | OS | Windows (Playnite is Windows-only) |
 
@@ -205,6 +205,7 @@ Building and testing work on macOS and Linux too; only running Playnite needs Wi
 | [`docs/implementation-plan.md`](docs/implementation-plan.md) | Full design: scope, architecture, copy rules, phases, testing, risks |
 | [`docs/development.md`](docs/development.md) | Build environment, dev loop, packaging |
 | [`docs/sdk-notes.md`](docs/sdk-notes.md) | Verified Playnite SDK behaviour and the gotchas that shaped the design |
+| [`docs/publishing.md`](docs/publishing.md) | Getting listed in Playnite's in-app add-on browser |
 | [`NOTICE.md`](NOTICE.md) | Affiliation, trademarks, third-party assets |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to contribute |
 | [`CHANGELOG.md`](CHANGELOG.md) | Release history |
@@ -212,8 +213,9 @@ Building and testing work on macOS and Linux too; only running Playnite needs Wi
 ## Troubleshooting
 
 **"Extension failed to load properly."** Your Playnite ships an older SDK than the add-on was
-built against — Playnite refuses any plugin referencing a newer SDK than its own. Update
-Playnite. `%AppData%\Playnite\playnite.log` confirms it: *"Plugin doesn't support current
+built against — Playnite refuses any plugin referencing a newer SDK than its own. The add-on
+targets **SDK 6.13**, the lowest that carries everything it uses, so this means a fairly old
+Playnite. Update it. `%AppData%\Playnite\playnite.log` confirms it: *"Plugin doesn't support current
 version of Playnite SDK"*.
 
 **A created entry doesn't launch.** Compare its play action against the template — `Path`,

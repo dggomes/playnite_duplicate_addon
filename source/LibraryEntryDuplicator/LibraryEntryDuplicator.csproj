@@ -17,7 +17,13 @@
       ExcludeAssets="runtime" keeps Playnite.SDK.dll out of the extension folder.
       Playnite already has the SDK loaded; shipping a second copy invites version conflicts.
     -->
-    <PackageReference Include="PlayniteSDK" Version="6.16.0" ExcludeAssets="runtime" />
+    <!--
+      Pinned to the lowest SDK that carries every API this add-on calls (OpenEditDialog, the
+      match picker, arrived in 6.13). Playnite hides a package whose RequiredApiVersion is
+      higher than the host's SDK — silently, with no error — so building against the newest
+      SDK would lock out everyone on an older Playnite for no benefit.
+    -->
+    <PackageReference Include="PlayniteSDK" Version="6.13.0" ExcludeAssets="runtime" />
     <!-- Lets the project compile off-Windows. Not shipped. See docs/development.md. -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>

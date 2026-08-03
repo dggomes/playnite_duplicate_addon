@@ -1,0 +1,63 @@
+# Listing manifest — this file is NOT read from here.
+#
+# It's the content to submit to Playnite's add-on database, which is what populates the
+# in-app Add-ons > Browse list. Kept in the repo so the listing text is version-controlled
+# alongside the code it describes.
+#
+# To publish:
+#   1. Fork https://github.com/JosefNemec/PlayniteAddonDatabase
+#   2. Copy this file to  addons/generic/dggomes_LibraryEntryDuplicator.yaml
+#   3. Toolbox.exe verify addon <that file>   -> must print "Addon manifest passed verifiction."
+#   4. Open a pull request
+#
+# Only re-submit to change listing metadata — name, description, tags, icon, screenshots,
+# links. New versions go out by editing Manifest/dggomes_LibraryEntryDuplicator.yaml in this
+# repo; the database is not involved.
+#
+# Every URL except SourceUrl must serve the file itself, not a GitHub page. Toolbox rejects
+# any that returns HTML.
+
+AddonId: LibraryEntryDuplicator_c8f78bcb-0f69-41fb-813b-e553a71f21f7
+Type: Generic
+Name: Library Entry Duplicator
+Author: Daniel Gomes
+ShortDescription: Duplicate library entries — one at a time or fifty from one template — then fill in their metadata and optionally badge their covers.
+Description: |-
+    Turn one working entry into as many as you need. Point it at a template — a cloud-gaming
+    launcher, an emulator profile, an alternate launch configuration — and it creates a proper
+    library entry per game, each with its own name, artwork and metadata, all launching the
+    same command.
+
+    * One row per entry, with a badge selector on each, so a batch can mix services freely.
+    * Copies inherit only the launch settings by default. Everything title-specific is left for
+      the metadata download to fill in per entry.
+    * Metadata comes from the metadata extensions you already have installed — no API key and
+      no second client. Only empty fields are filled, so curated entries are left alone.
+    * Optional Remote Play cover badges for Xbox, PlayStation, GeForce NOW and Amazon Luna,
+      composited onto the downloaded cover. Badged entries are tagged automatically; entries
+      without a badge are left untagged.
+    * Switch an entry between services later, or remove the badge and restore the original
+      cover.
+
+    Careful with your library: copies are detached from the library plugin that owned the
+    template, so a store sync can't overwrite or delete them, and every copy owns its own
+    artwork files rather than sharing the template's. Undo removes exactly what a run created.
+
+    Not affiliated with Playnite, Microsoft, Sony, NVIDIA or Amazon. Bundled badge images carry
+    third-party trademarks and are not covered by this project's MIT licence — see NOTICE.md.
+InstallerManifestUrl: https://raw.githubusercontent.com/dggomes/playnite-library-entry-duplicator/main/Manifest/dggomes_LibraryEntryDuplicator.yaml
+SourceUrl: https://github.com/dggomes/playnite-library-entry-duplicator
+IconUrl: https://raw.githubusercontent.com/dggomes/playnite-library-entry-duplicator/main/source/LibraryEntryDuplicator/icon.png
+Tags:
+  - Generic
+  - duplicate
+  - clone
+  - cloud gaming
+  - remote play
+  - xcloud
+  - geforce now
+  - metadata
+  - covers
+Links:
+  GitHub: https://github.com/dggomes/playnite-library-entry-duplicator
+  Changelog: https://github.com/dggomes/playnite-library-entry-duplicator/blob/main/CHANGELOG.md
