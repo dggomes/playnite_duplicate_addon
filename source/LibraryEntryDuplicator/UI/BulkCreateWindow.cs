@@ -158,8 +158,8 @@ namespace LibraryEntryDuplicator.UI
             pasteButton.Click += (s, e) =>
             {
                 var pasted = dialogs.SelectString(
-                    "Paste one entry name per line. Blank lines and # comments are ignored.",
-                    "Paste list",
+                    "One entry name per line",
+                    "Paste list \u2014 blank lines and # comments are ignored",
                     string.Empty);
                 if (!pasted.Result || string.IsNullOrWhiteSpace(pasted.SelectedString))
                 {

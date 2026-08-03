@@ -170,11 +170,20 @@ Desktop themes define `TextBrush`, `GlyphBrush`, `NormalBrush`, `ControlBackgrou
 `PopupBackgroundBrush`, `HoverBrush` and friends (`Themes/Desktop/Default/Constants.xaml`).
 The same applies to a `CheckBox`'s string content — pass a themed `TextBlock` instead.
 
+**Never set `SizeToContent` or `ResizeMode` on a window from `Dialogs.CreateWindow`.** That
+window carries Playnite's custom chrome as a control template. `SizeToContent` measures the
+template rather than your content, so the window lays out wrong or comes up blank, and
+`ResizeMode` fights the same chrome. Give it an explicit `Width` and `Height` and wrap the
+content in a `ScrollViewer` — that combination is what the dialogs that render correctly use.
+
 **`ShowMessage` with a custom `MessageBoxOption` list only fits about three buttons.**
 `MessageBoxWindow` appends every option to a single-row `StackPanel` and sizes the window to
 the *message text*, not the buttons. Four options pushed the last two outside the window
 entirely — invisible, unreachable — and the window rendered with an unthemed white background
 and white-on-white text. Two options render correctly.
+
+The same sizing rule applies to `SelectString`: its window is sized to the *prompt* text, so
+keep prompts to one short line and put context in the caption.
 
 For anything beyond a couple of choices, build a window with `Dialogs.CreateWindow` and lay the
 options out yourself. That also lets each option carry its own explanation instead of cramming

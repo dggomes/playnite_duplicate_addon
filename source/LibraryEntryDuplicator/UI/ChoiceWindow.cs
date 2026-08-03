@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Playnite.SDK;
@@ -61,9 +62,13 @@ namespace LibraryEntryDuplicator.UI
             });
 
             window.Title = title;
-            window.Width = 560;
-            window.SizeToContent = SizeToContent.Height;
-            window.ResizeMode = ResizeMode.NoResize;
+            window.Width = 580;
+
+            // Explicit height, never SizeToContent. Playnite's CreateWindow returns a window
+            // with custom chrome, and asking WPF to size that to its content measures the
+            // template rather than the panel — which lays out wrong or blank. Nor is
+            // ResizeMode touched, for the same reason: the working dialogs leave both alone.
+            window.Height = EstimateHeight(message, choices.Count);
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
             var panel = new StackPanel { Margin = new Thickness(20) };
@@ -120,10 +125,38 @@ namespace LibraryEntryDuplicator.UI
             cancel.Click += (s, e) => window.Close();
             panel.Children.Add(cancel);
 
-            window.Content = panel;
-            window.ShowDialog();
+            // Scrolls rather than clipping if the estimate is short on an unusual theme.
+            window.Content = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = panel
+            };
 
+            window.ShowDialog();
             return result;
+        }
+
+        /// <summary>
+        /// A height that comfortably fits the content, erring generous — the window scrolls
+        /// if it's short, but a too-small window would clip the options out of reach.
+        /// </summary>
+        private static double EstimateHeight(string message, int choiceCount)
+        {
+            const double chrome = 90;      // title bar and window padding
+            const double perChoice = 62;   // button with a description line
+            const double cancelRow = 56;
+            const double padding = 40;
+
+            var messageLines = string.IsNullOrWhiteSpace(message)
+                ? 0
+                : Math.Max(1, (int)Math.Ceiling(message.Length / 70.0) + message.Count(c => c == '\n'));
+
+            var height = chrome + padding + cancelRow +
+                         (choiceCount * perChoice) +
+                         (messageLines * 20);
+
+            return Math.Min(Math.Max(height, 220), 700);
         }
     }
 }

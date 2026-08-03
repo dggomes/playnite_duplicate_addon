@@ -667,8 +667,8 @@ namespace LibraryEntryDuplicator
                 for (var i = 0; i < games.Count; i++)
                 {
                     var prompt = PlayniteApi.Dialogs.SelectString(
-                        $"Official title to search for.\n\nThe entry stays named \"{games[i].Name}\".",
-                        $"Title {i + 1} of {games.Count}",
+                        "Official title to search for (the entry keeps its own name)",
+                        $"Title {i + 1} of {games.Count} \u2014 {games[i].Name}",
                         games[i].Name);
 
                     if (prompt.Result)
