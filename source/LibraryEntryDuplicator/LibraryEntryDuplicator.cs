@@ -143,7 +143,8 @@ namespace LibraryEntryDuplicator
             }
 
             var result = CreateClones(
-                templates.Select(t => new KeyValuePair<Game, string>(t, t.Name + " (Copy)")).ToList(),
+                templates.Select(t => new KeyValuePair<Game, DuplicateEntry>(
+                    t, new DuplicateEntry(t.Name + " (Copy)"))).ToList(),
                 rules,
                 null);
             ReportResult(result, RunPostCreation(result, rules));
@@ -216,7 +217,10 @@ namespace LibraryEntryDuplicator
             }
 
             rules = AdaptRulesForDuplicateRun(rules, names, template);
-            var work = names.Select(n => new KeyValuePair<Game, string>(template, n)).ToList();
+            var work = names
+                .Select(n => new KeyValuePair<Game, DuplicateEntry>(
+                    template, new DuplicateEntry(n, rules.RemotePlayPlatform)))
+                .ToList();
 
             BulkCreateResult result = null;
             if (names.Count == 1)
@@ -262,24 +266,26 @@ namespace LibraryEntryDuplicator
                 return;
             }
 
-            var existing = settings.Settings.WarnWhenNameExists
-                ? PlayniteApi.Database.Games.Select(g => g.Name).Where(n => n != null)
-                : null;
-            var parsed = BulkNameParser.Parse(request.RawNames, existing);
+            var entries = request.Entries;
 
-            if (parsed.Names.Count == 0)
+            // The dialog already trims, drops blanks and de-duplicates within the run, so the
+            // only thing left to warn about is collisions with the existing library.
+            var existingCount = 0;
+            if (settings.Settings.WarnWhenNameExists)
             {
-                PlayniteApi.Dialogs.ShowErrorMessage("No usable game names were found.", DialogCaption);
-                return;
+                var libraryNames = new HashSet<string>(
+                    PlayniteApi.Database.Games.Select(g => g.Name).Where(n => n != null),
+                    StringComparer.OrdinalIgnoreCase);
+                existingCount = entries.Count(e => libraryNames.Contains(e.Name));
+
+                if (existingCount > 0 && !ConfirmExisting(entries.Count, existingCount))
+                {
+                    return;
+                }
             }
 
-            if (!ConfirmBulk(parsed))
-            {
-                return;
-            }
-
-            var work = parsed.Names
-                .Select(n => new KeyValuePair<Game, string>(template, n.Name))
+            var work = entries
+                .Select(entry => new KeyValuePair<Game, DuplicateEntry>(template, entry))
                 .ToList();
 
             BulkCreateResult result = null;
@@ -289,7 +295,7 @@ namespace LibraryEntryDuplicator
                     args.ProgressMaxValue = work.Count;
                     result = CreateClones(work, request.Rules, args);
                 },
-                new GlobalProgressOptions($"Creating {work.Count} games...", true)
+                new GlobalProgressOptions($"Creating {work.Count} entries...", true)
                 {
                     IsIndeterminate = false
                 });
@@ -298,7 +304,7 @@ namespace LibraryEntryDuplicator
             {
                 logger.Error(progress.Error, "Bulk create failed.");
                 PlayniteApi.Dialogs.ShowErrorMessage(
-                    "Creating games failed:\n\n" + progress.Error.Message, DialogCaption);
+                    "Creating entries failed:\n\n" + progress.Error.Message, DialogCaption);
                 return;
             }
 
@@ -307,42 +313,15 @@ namespace LibraryEntryDuplicator
                 return;
             }
 
-            result.SkippedLines = parsed.SkippedLines;
-            result.ExistingInLibraryCount = parsed.ExistingInLibraryCount;
+            result.ExistingInLibraryCount = existingCount;
             ReportResult(result, RunPostCreation(result, request.Rules));
         }
 
-        private bool ConfirmBulk(ParseResult parsed)
+        private bool ConfirmExisting(int total, int existingCount)
         {
-            var warnings = new List<string>();
-            if (parsed.DuplicateInInputCount > 0)
-            {
-                warnings.Add($"{parsed.DuplicateInInputCount} name(s) appear more than once in your list.");
-            }
-
-            if (parsed.ExistingInLibraryCount > 0)
-            {
-                warnings.Add($"{parsed.ExistingInLibraryCount} name(s) already exist in your library.");
-            }
-
-            if (warnings.Count == 0)
-            {
-                return true;
-            }
-
-            var message = new StringBuilder();
-            message.AppendLine($"About to create {parsed.Names.Count} games.");
-            message.AppendLine();
-            foreach (var warning in warnings)
-            {
-                message.AppendLine(warning);
-            }
-
-            message.AppendLine();
-            message.Append("Continue?");
-
             return PlayniteApi.Dialogs.ShowMessage(
-                message.ToString(),
+                $"About to create {total} entries.\n\n" +
+                $"{existingCount} name(s) already exist in your library.\n\nContinue?",
                 DialogCaption,
                 System.Windows.MessageBoxButton.YesNo,
                 System.Windows.MessageBoxImage.Warning) == System.Windows.MessageBoxResult.Yes;
@@ -426,12 +405,17 @@ namespace LibraryEntryDuplicator
                 return new PostCreationSummary();
             }
 
+            // Badge platforms are per entry, recorded in the ledger as each clone was added.
+            // Passing None here makes the badge service read each game's own choice, so a
+            // batch mixing Xbox and PlayStation rows badges correctly.
+            var anyBadged = result.CreatedIds.Any(
+                id => (badgeLedger.Get(id)?.Platform ?? RemotePlayPlatform.None) != RemotePlayPlatform.None);
+
             return RunFinishing(
                 result.CreatedIds,
-                rules?.RemotePlayPlatform ?? RemotePlayPlatform.None,
+                RemotePlayPlatform.None,
                 settings.Settings.AutoDownloadMetadata,
-                settings.Settings.AutoApplyBadges &&
-                    (rules?.RemotePlayPlatform ?? RemotePlayPlatform.None) != RemotePlayPlatform.None,
+                settings.Settings.AutoApplyBadges && anyBadged,
                 "Finishing created entries...");
         }
 
@@ -802,7 +786,7 @@ namespace LibraryEntryDuplicator
         /// keeps the UI from churning per game.
         /// </remarks>
         private BulkCreateResult CreateClones(
-            List<KeyValuePair<Game, string>> work,
+            List<KeyValuePair<Game, DuplicateEntry>> work,
             CopyRules rules,
             GlobalProgressActionArgs progress)
         {
@@ -819,7 +803,8 @@ namespace LibraryEntryDuplicator
                     }
 
                     var template = work[i].Key;
-                    var name = work[i].Value;
+                    var entry = work[i].Value;
+                    var name = entry.Name;
 
                     try
                     {
@@ -830,9 +815,9 @@ namespace LibraryEntryDuplicator
 
                         // Remember the platform now; the badge can only be applied later,
                         // once a metadata download has given the entry a cover.
-                        if (rules.RemotePlayPlatform != RemotePlayPlatform.None)
+                        if (entry.Platform != RemotePlayPlatform.None)
                         {
-                            badgeLedger.SetPlatform(clone.Id, rules.RemotePlayPlatform);
+                            badgeLedger.SetPlatform(clone.Id, entry.Platform);
                         }
                     }
                     catch (Exception ex)

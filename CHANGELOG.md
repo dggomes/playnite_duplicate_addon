@@ -8,6 +8,27 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.4.0] — 2026-08-03
+
+### Changed
+
+- **Copy-rule change: creating multiple copies now inherits only the launch settings.**
+  `Copy launch actions` and `Copy install directory and install state` stay on; scripts, links,
+  and source/platform/category/tag grouping are now **off** by default. Those describe the
+  template's own title rather than the games being created from it, and a metadata download
+  fills the rest in per entry. Anything you do want is one tick away in the create dialog.
+  Exact copies (`Duplicate entry...` with the template's own name) are unaffected.
+
+- **The create dialog is now a row list, not a free-text box.** One row per entry, each with
+  its own name and its own **badge selector** — Xbox, PlayStation, or none. A batch can mix
+  platforms, and the choice is recorded per entry at creation, so badging picks it up later
+  without asking again.
+  - Typing in the last row appends a new one, so long lists need no clicking
+  - `Paste list...` still fills rows from a pasted block, one name per line
+  - `Set all badges to first` copies row one's selection down the list
+  - New rows inherit the previous row's badge, since a batch is usually one platform
+  - Blank rows and duplicate names within the run are dropped silently
+
 ## [0.3.0] — 2026-08-03
 
 ### ⚠️ Breaking: the extension Id changed
@@ -109,6 +130,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.4.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.2.0
 [0.1.0-preview]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.1.0-preview

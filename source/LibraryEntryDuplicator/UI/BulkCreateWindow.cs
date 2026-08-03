@@ -1,35 +1,44 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Playnite.SDK;
 using LibraryEntryDuplicator.Models;
+using LibraryEntryDuplicator.Services;
 
 namespace LibraryEntryDuplicator.UI
 {
     /// <summary>
-    /// What the user asked for in the bulk dialog.
+    /// What the user asked for in the create dialog.
     /// </summary>
     public class BulkCreateRequest
     {
-        public string RawNames { get; set; }
+        public List<DuplicateEntry> Entries { get; set; } = new List<DuplicateEntry>();
+
         public CopyRules Rules { get; set; }
     }
 
     /// <summary>
-    /// The bulk-create dialog: a name-per-line textbox plus the copy rules.
+    /// The create dialog: one row per entry, each with its own name and badge platform.
     /// </summary>
     /// <remarks>
-    /// Built in C# rather than XAML. Playnite's own window chrome and theme apply because the
+    /// Built in C# rather than XAML. Playnite's window chrome and theme apply because the
     /// window comes from <see cref="IDialogsFactory.CreateWindow"/>, and controls inherit the
     /// active theme's styles for their base types. Avoiding XAML also keeps the project
     /// buildable without PresentationBuildTasks — see docs/development.md.
     /// </remarks>
     public static class BulkCreateWindow
     {
-        /// <summary>
-        /// Shows the dialog. Returns null if the user cancelled.
-        /// </summary>
+        private const int InitialRows = 6;
+
+        private sealed class Row
+        {
+            public TextBox Name;
+            public ComboBox Platform;
+            public Grid Container;
+        }
+
         public static BulkCreateRequest Show(IDialogsFactory dialogs, string templateName, CopyRules defaults)
         {
             var rules = defaults.Clone();
@@ -42,20 +51,150 @@ namespace LibraryEntryDuplicator.UI
             });
 
             window.Title = "Create multiple copies";
-            window.Width = 560;
-            window.Height = 680;
+            window.Width = 640;
+            window.Height = 720;
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-            var namesBox = new TextBox
+            var rows = new List<Row>();
+            var rowPanel = new StackPanel();
+
+            // Declared first so the auto-append handler inside can call it recursively.
+            Action<string, RemotePlayPlatform, bool> addRow = null;
+            addRow = (name, platform, focus) =>
             {
-                AcceptsReturn = true,
-                AcceptsTab = false,
-                TextWrapping = TextWrapping.NoWrap,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                MinHeight = 180,
-                VerticalContentAlignment = VerticalAlignment.Top
+                var row = new Row();
+
+                row.Name = new TextBox
+                {
+                    Text = name ?? string.Empty,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 6, 0)
+                };
+
+                row.Platform = new ComboBox
+                {
+                    Width = 130,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 6, 0)
+                };
+                row.Platform.Items.Add("No badge");
+                row.Platform.Items.Add("Xbox");
+                row.Platform.Items.Add("PlayStation");
+                row.Platform.SelectedIndex = PlatformToIndex(platform);
+
+                var remove = new Button
+                {
+                    Content = "✕",
+                    Width = 28,
+                    ToolTip = "Remove this row",
+                    Padding = new Thickness(0)
+                };
+
+                row.Container = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+                row.Container.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.Container.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.Container.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                Grid.SetColumn(row.Name, 0);
+                Grid.SetColumn(row.Platform, 1);
+                Grid.SetColumn(remove, 2);
+                row.Container.Children.Add(row.Name);
+                row.Container.Children.Add(row.Platform);
+                row.Container.Children.Add(remove);
+
+                remove.Click += (s, e) =>
+                {
+                    // Always leave one row, so the dialog can't become unusable.
+                    if (rows.Count == 1)
+                    {
+                        row.Name.Clear();
+                        return;
+                    }
+
+                    rows.Remove(row);
+                    rowPanel.Children.Remove(row.Container);
+                };
+
+                // Typing in the last row appends a fresh one, so a long list never needs the
+                // Add button.
+                row.Name.TextChanged += (s, e) =>
+                {
+                    if (rows.Count > 0 &&
+                        ReferenceEquals(rows[rows.Count - 1], row) &&
+                        !string.IsNullOrWhiteSpace(row.Name.Text))
+                    {
+                        addRow(null, PlatformFromIndex(row.Platform.SelectedIndex), false);
+                    }
+                };
+
+                rows.Add(row);
+                rowPanel.Children.Add(row.Container);
+
+                if (focus)
+                {
+                    row.Name.Focus();
+                }
             };
+
+            for (var i = 0; i < InitialRows; i++)
+            {
+                addRow(null, RemotePlayPlatform.None, i == 0);
+            }
+
+            // ------------------------------------------------------------------ row toolbar
+
+            var addButton = SmallButton("Add row");
+            addButton.Click += (s, e) => addRow(null, LastPlatform(rows), true);
+
+            var pasteButton = SmallButton("Paste list...");
+            pasteButton.ToolTip = "Fill rows from a pasted list, one name per line";
+            pasteButton.Click += (s, e) =>
+            {
+                var pasted = dialogs.SelectString(
+                    "Paste one entry name per line. Blank lines and # comments are ignored.",
+                    "Paste list",
+                    string.Empty);
+                if (!pasted.Result || string.IsNullOrWhiteSpace(pasted.SelectedString))
+                {
+                    return;
+                }
+
+                var platform = LastPlatform(rows);
+                foreach (var parsed in BulkNameParser.Parse(pasted.SelectedString, null).Names)
+                {
+                    var empty = rows.FirstOrDefault(r => string.IsNullOrWhiteSpace(r.Name.Text));
+                    if (empty != null)
+                    {
+                        empty.Name.Text = parsed.Name;
+                    }
+                    else
+                    {
+                        addRow(parsed.Name, platform, false);
+                    }
+                }
+            };
+
+            var applyAll = SmallButton("Set all badges to first");
+            applyAll.ToolTip = "Copy the first row's badge selection to every row";
+            applyAll.Click += (s, e) =>
+            {
+                var target = rows.Count > 0 ? rows[0].Platform.SelectedIndex : 0;
+                foreach (var row in rows)
+                {
+                    row.Platform.SelectedIndex = target;
+                }
+            };
+
+            var rowTools = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 6, 0, 0)
+            };
+            rowTools.Children.Add(addButton);
+            rowTools.Children.Add(pasteButton);
+            rowTools.Children.Add(applyAll);
+
+            // --------------------------------------------------------------------- options
 
             var mediaCombo = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
             mediaCombo.Items.Add("Clear artwork (recommended — lets metadata download fill it in)");
@@ -64,12 +203,6 @@ namespace LibraryEntryDuplicator.UI
             mediaCombo.SelectedIndex = MediaModeToIndex(rules.Media);
 
             var tagBox = new TextBox { Text = rules.AddTag ?? string.Empty };
-
-            var platformCombo = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
-            platformCombo.Items.Add("None");
-            platformCombo.Items.Add("Xbox");
-            platformCombo.Items.Add("PlayStation");
-            platformCombo.SelectedIndex = (int)rules.RemotePlayPlatform;
 
             var actionsCheck = Check("Copy launch actions", rules.CopyLaunchActions);
             var contextCheck = Check("Copy install directory and install state", rules.CopyLaunchContext);
@@ -82,7 +215,8 @@ namespace LibraryEntryDuplicator.UI
             var notesCheck = Check("Copy notes and manual", rules.CopyNotes);
 
             var options = new StackPanel();
-            options.Children.Add(Header("Copy from template"));
+            options.Children.Add(Header("Copy from template — defaults to launch settings only; " +
+                                        "everything else is filled in per entry by the metadata download"));
             options.Children.Add(actionsCheck);
             options.Children.Add(contextCheck);
             options.Children.Add(scriptsCheck);
@@ -96,10 +230,8 @@ namespace LibraryEntryDuplicator.UI
             options.Children.Add(mediaCombo);
             options.Children.Add(Header("Add tag to every entry (blank for none)"));
             options.Children.Add(tagBox);
-            options.Children.Add(Header(
-                "Remote Play badge — applied later, after you download metadata, via " +
-                "\"Apply Remote Play cover badges\""));
-            options.Children.Add(platformCombo);
+
+            // --------------------------------------------------------------------- buttons
 
             var createButton = new Button
             {
@@ -126,11 +258,14 @@ namespace LibraryEntryDuplicator.UI
             buttons.Children.Add(createButton);
             buttons.Children.Add(cancelButton);
 
+            // ---------------------------------------------------------------------- layout
+
             var grid = new Grid { Margin = new Thickness(16) };
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             grid.Children.Add(Place(new TextBlock
@@ -140,26 +275,49 @@ namespace LibraryEntryDuplicator.UI
                 TextTrimming = TextTrimming.CharacterEllipsis
             }, 0));
 
-            grid.Children.Add(Place(Header("One game name per line. Blank lines and # comments are ignored."), 1));
-            grid.Children.Add(Place(namesBox, 2));
+            grid.Children.Add(Place(
+                Header("One entry per row. The badge is applied later, once metadata supplies a cover."), 1));
 
-            var scroll = new ScrollViewer
+            grid.Children.Add(Place(new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = rowPanel
+            }, 2));
+
+            grid.Children.Add(Place(rowTools, 3));
+
+            grid.Children.Add(Place(new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Content = options,
                 Margin = new Thickness(0, 12, 0, 0)
-            };
-            grid.Children.Add(Place(scroll, 3));
-            grid.Children.Add(Place(buttons, 4));
+            }, 4));
+
+            grid.Children.Add(Place(buttons, 5));
 
             window.Content = grid;
 
             BulkCreateRequest result = null;
             createButton.Click += (s, e) =>
             {
-                if (string.IsNullOrWhiteSpace(namesBox.Text))
+                var entries = new List<DuplicateEntry>();
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var row in rows)
                 {
-                    dialogs.ShowErrorMessage("Enter at least one game name.", "Nothing to create");
+                    var name = (row.Name.Text ?? string.Empty).Trim();
+                    if (name.Length == 0 || !seen.Add(name))
+                    {
+                        continue;
+                    }
+
+                    entries.Add(new DuplicateEntry(name, PlatformFromIndex(row.Platform.SelectedIndex)));
+                }
+
+                if (entries.Count == 0)
+                {
+                    dialogs.ShowErrorMessage("Enter at least one entry name.", "Nothing to create");
                     return;
                 }
 
@@ -174,17 +332,35 @@ namespace LibraryEntryDuplicator.UI
                 rules.CopyNotes = notesCheck.IsChecked == true;
                 rules.Media = IndexToMediaMode(mediaCombo.SelectedIndex);
                 rules.AddTag = tagBox.Text;
-                rules.RemotePlayPlatform = IndexToPlatform(platformCombo.SelectedIndex);
 
-                result = new BulkCreateRequest { RawNames = namesBox.Text, Rules = rules };
+                result = new BulkCreateRequest { Entries = entries, Rules = rules };
                 window.Close();
             };
 
             cancelButton.Click += (s, e) => window.Close();
 
-            namesBox.Focus();
             window.ShowDialog();
             return result;
+        }
+
+        /// <summary>
+        /// The most recent non-empty badge choice — a batch is usually all one platform, so
+        /// new rows inherit rather than resetting.
+        /// </summary>
+        private static RemotePlayPlatform LastPlatform(List<Row> rows)
+        {
+            var last = rows.LastOrDefault(r => r.Platform.SelectedIndex > 0);
+            return last == null ? RemotePlayPlatform.None : PlatformFromIndex(last.Platform.SelectedIndex);
+        }
+
+        private static Button SmallButton(string text)
+        {
+            return new Button
+            {
+                Content = text,
+                Margin = new Thickness(0, 0, 6, 0),
+                Padding = new Thickness(10, 3, 10, 3)
+            };
         }
 
         private static CheckBox Check(string text, bool isChecked)
@@ -214,7 +390,17 @@ namespace LibraryEntryDuplicator.UI
             return element;
         }
 
-        private static RemotePlayPlatform IndexToPlatform(int index)
+        private static int PlatformToIndex(RemotePlayPlatform platform)
+        {
+            switch (platform)
+            {
+                case RemotePlayPlatform.Xbox: return 1;
+                case RemotePlayPlatform.PlayStation: return 2;
+                default: return 0;
+            }
+        }
+
+        private static RemotePlayPlatform PlatformFromIndex(int index)
         {
             switch (index)
             {

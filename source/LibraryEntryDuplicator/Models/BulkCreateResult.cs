@@ -4,6 +4,32 @@ using System.Collections.Generic;
 namespace LibraryEntryDuplicator.Models
 {
     /// <summary>
+    /// One entry to create: a name, and optionally the Remote Play badge it should carry.
+    /// </summary>
+    /// <remarks>
+    /// Platform is per entry rather than per run because a single batch legitimately mixes
+    /// them — an Xbox Cloud Gaming set and a PS Remote Play set are often built in the same
+    /// sitting. Recording it here means it's known before any cover exists, so badging can
+    /// pick it up later without asking again.
+    /// </remarks>
+    public class DuplicateEntry
+    {
+        public string Name { get; set; }
+
+        public RemotePlayPlatform Platform { get; set; }
+
+        public DuplicateEntry()
+        {
+        }
+
+        public DuplicateEntry(string name, RemotePlayPlatform platform = RemotePlayPlatform.None)
+        {
+            Name = name;
+            Platform = platform;
+        }
+    }
+
+    /// <summary>
     /// One row of parsed bulk input.
     /// </summary>
     public class ParsedName

@@ -349,14 +349,15 @@ namespace LibraryEntryDuplicator.Tests
         [Fact]
         public void CopiesScriptsWhenRequestedAndClearsThemOtherwise()
         {
-            var clone = Service(out _, out _)
-                .CreateClone(Template(), "Copy", CopyRules.DistinctEntryDefaults());
+            var withScripts = CopyRules.DistinctEntryDefaults();
+            withScripts.CopyScripts = true;
+            var clone = Service(out _, out _).CreateClone(Template(), "Copy", withScripts);
             Assert.Equal("pre", clone.PreScript);
             Assert.True(clone.UseGlobalPreScript);
 
-            var rules = CopyRules.DistinctEntryDefaults();
-            rules.CopyScripts = false;
-            var bare = Service(out _, out _).CreateClone(Template(), "Copy", rules);
+            // Scripts are off by default for distinct entries.
+            var bare = Service(out _, out _)
+                .CreateClone(Template(), "Copy", CopyRules.DistinctEntryDefaults());
 
             Assert.Null(bare.PreScript);
             Assert.Null(bare.PostScript);
@@ -371,6 +372,7 @@ namespace LibraryEntryDuplicator.Tests
         {
             var template = Template();
             var rules = CopyRules.DistinctEntryDefaults();
+            rules.CopyOrganization = true;
             rules.AddTag = "Cloud";
 
             var service = Service(out _, out var refs);
@@ -384,14 +386,30 @@ namespace LibraryEntryDuplicator.Tests
         }
 
         [Fact]
+        public void DistinctEntryDefaultsDropTheTemplatesOrganization()
+        {
+            var template = Template();
+
+            var clone = Service(out _, out _)
+                .CreateClone(template, "Halo Infinite", CopyRules.DistinctEntryDefaults());
+
+            Assert.Equal(Guid.Empty, clone.SourceId);
+            Assert.Empty(clone.PlatformIds);
+            Assert.Empty(clone.CategoryIds);
+            Assert.Empty(clone.TagIds);
+        }
+
+        [Fact]
         public void AddsNoTagWhenNoneIsConfigured()
         {
             // The presets no longer assume a use case, so an untouched preset must not
             // silently stamp a tag onto every copy.
             var template = Template();
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.CopyOrganization = true;
 
             var service = Service(out _, out var refs);
-            var clone = service.CreateClone(template, "Halo Infinite", CopyRules.DistinctEntryDefaults());
+            var clone = service.CreateClone(template, "Halo Infinite", rules);
 
             Assert.Empty(refs.Tags);
             Assert.Equal(template.TagIds, clone.TagIds);
@@ -430,9 +448,11 @@ namespace LibraryEntryDuplicator.Tests
         {
             var template = Template();
             template.TagIds = new List<Guid> { TagId };
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.CopyOrganization = true;
+            rules.AddTag = "Cloud";
 
-            var clone = Service(out _, out _)
-                .CreateClone(template, "Halo Infinite", CopyRules.DistinctEntryDefaults());
+            var clone = Service(out _, out _).CreateClone(template, "Halo Infinite", rules);
 
             Assert.Single(clone.TagIds);
         }
