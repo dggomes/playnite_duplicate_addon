@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.3.0 preview.** Builds clean with 122 passing unit tests. Being actively tested
+> **Status: v0.4.0 preview.** Builds clean with 125 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -76,11 +76,17 @@ duplicate and inherits everything.
 
 1. Get **one** entry working — the right launch command, confirmed to actually launch.
 2. Right-click it → `Duplicate Entry` → `Create multiple copies...`
-3. Paste one name per line.
-4. Review the copy rules. The defaults deliberately **clear artwork and title-specific
-   metadata**, so each new entry can receive its own.
-5. Optionally pick a cover badge (see below).
-6. **Create.**
+3. Fill in a row per entry: a name, and optionally a **badge** (Xbox / PlayStation / none).
+   Typing in the last row adds another, or use `Paste list...` to fill rows from a pasted
+   block. `Set all badges to first` applies row one's choice to everything.
+4. Review the copy rules. By default copies inherit **only the launch settings** — the launch
+   action and install directory/state. Everything else describes the template's own title, so
+   it's cleared and filled in per entry by the metadata download. Tick anything back on that
+   you do want carried over.
+5. **Create.**
+
+A batch can mix platforms freely — an Xbox row and a PlayStation row in the same run each get
+the right badge, because the choice is recorded per entry.
 
 **Back up your Playnite profile before your first large run** — `Settings > Backup`.
 
@@ -121,7 +127,7 @@ This is the one cloud-gaming-specific feature, and it's entirely opt-in. It comp
 Remote Play badge into the bottom-right of a downloaded cover, so streamed entries are
 visually distinct from installed ones.
 
-Pick a platform when creating, or select entries later and choose `Apply cover badges`.
+Pick a platform per row when creating, or select entries later and choose `Apply cover badges`.
 
 - **It won't double-badge.** Running it twice is a no-op. The unbadged original is kept in the
   add-on's user-data folder, so `Regenerate cover badges` always composites from the clean

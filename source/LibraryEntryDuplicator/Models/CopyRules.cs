@@ -121,11 +121,17 @@ namespace LibraryEntryDuplicator.Models
         {
             return new CopyRules
             {
+                // Only what makes the copy launchable. Everything else belongs to the
+                // template's own title, not to the games being created from it — including
+                // links, scripts and library grouping, which in practice describe the
+                // template rather than the entries. A metadata download fills the rest in
+                // per entry; anything genuinely wanted from the template can be ticked back
+                // on in the create dialog.
                 CopyLaunchActions = true,
                 CopyLaunchContext = true,
-                CopyScripts = true,
-                CopyLinks = true,
-                CopyOrganization = true,
+                CopyScripts = false,
+                CopyLinks = false,
+                CopyOrganization = false,
                 CopySortingName = false,
                 CopyDescription = false,
                 CopyTitleProperties = false,

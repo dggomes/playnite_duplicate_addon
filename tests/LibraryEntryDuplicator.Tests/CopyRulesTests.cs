@@ -38,9 +38,40 @@ namespace LibraryEntryDuplicator.Tests
             {
                 Assert.True(rules.CopyLaunchActions);
                 Assert.True(rules.CopyLaunchContext);
-                Assert.True(rules.CopyScripts);
-                Assert.True(rules.CopyOrganization);
             }
+        }
+
+        [Fact]
+        public void DistinctEntriesInheritOnlyWhatMakesThemLaunchable()
+        {
+            // Everything else describes the template's own title, not the games being created
+            // from it — a metadata download fills those in per entry.
+            var rules = CopyRules.DistinctEntryDefaults();
+
+            Assert.True(rules.CopyLaunchActions);
+            Assert.True(rules.CopyLaunchContext);
+
+            Assert.False(rules.CopyScripts);
+            Assert.False(rules.CopyLinks);
+            Assert.False(rules.CopyOrganization);
+            Assert.False(rules.CopySortingName);
+            Assert.False(rules.CopyDescription);
+            Assert.False(rules.CopyTitleProperties);
+            Assert.False(rules.CopyReleaseInfo);
+            Assert.False(rules.CopyUserState);
+            Assert.False(rules.CopyNotes);
+            Assert.False(rules.CopyRoms);
+            Assert.Equal(MediaMode.Clear, rules.Media);
+        }
+
+        [Fact]
+        public void ExactCopiesStillInheritTheTemplatesSupportingFields()
+        {
+            var rules = CopyRules.ExactCopyDefaults();
+
+            Assert.True(rules.CopyScripts);
+            Assert.True(rules.CopyLinks);
+            Assert.True(rules.CopyOrganization);
         }
 
         [Fact]
