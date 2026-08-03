@@ -48,6 +48,31 @@ namespace LibraryEntryDuplicator.UI
             badges.Checked += (s, e) => model.Settings.AutoApplyBadges = true;
             badges.Unchecked += (s, e) => model.Settings.AutoApplyBadges = false;
 
+            var tagBox = new TextBox
+            {
+                Text = model.Settings.RemotePlayTag ?? string.Empty,
+                Margin = new Thickness(20, 2, 0, 0)
+            };
+            tagBox.TextChanged += (s, e) => model.Settings.RemotePlayTag = tagBox.Text;
+
+            var platformTag = new CheckBox
+            {
+                Content = "Also tag with the service, e.g. \"Xbox Remote Play\"",
+                IsChecked = model.Settings.TagWithPlatformName,
+                Margin = new Thickness(20, 6, 0, 0)
+            };
+            platformTag.Checked += (s, e) => model.Settings.TagWithPlatformName = true;
+            platformTag.Unchecked += (s, e) => model.Settings.TagWithPlatformName = false;
+
+            var fitCombo = new ComboBox { Margin = new Thickness(20, 2, 0, 0) };
+            fitCombo.Items.Add("Scale the badge to fit any cover size (recommended)");
+            fitCombo.Items.Add("Only badge covers that are exactly 810x1080");
+            fitCombo.SelectedIndex = model.Settings.BadgeFitPolicy == BadgeFitPolicy.Strict ? 1 : 0;
+            fitCombo.SelectionChanged += (s, e) =>
+                model.Settings.BadgeFitPolicy = fitCombo.SelectedIndex == 1
+                    ? BadgeFitPolicy.Strict
+                    : BadgeFitPolicy.Proportional;
+
             var panel = new StackPanel { Margin = new Thickness(12) };
             panel.Children.Add(new TextBlock
             {
@@ -70,6 +95,25 @@ namespace LibraryEntryDuplicator.UI
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(20, 4, 0, 0)
             });
+
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Tag added to badged entries (blank for none)",
+                Opacity = 0.8,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 14, 0, 0)
+            });
+            panel.Children.Add(tagBox);
+            panel.Children.Add(platformTag);
+
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Covers that aren't the badge's reference size",
+                Opacity = 0.8,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 14, 0, 0)
+            });
+            panel.Children.Add(fitCombo);
 
             Content = panel;
         }

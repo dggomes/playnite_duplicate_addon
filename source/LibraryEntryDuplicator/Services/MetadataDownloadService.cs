@@ -33,7 +33,21 @@ namespace LibraryEntryDuplicator.Services
             this.gateway = gateway;
         }
 
-        public MetadataOutcome Download(Game game, CancellationToken cancelToken)
+        /// <summary>
+        /// Fills in a game's missing metadata.
+        /// </summary>
+        /// <param name="interactive">
+        /// Let providers show their own match picker instead of matching on name alone. Modal,
+        /// so only ever true when called from the UI thread.
+        /// </param>
+        /// <param name="searchName">
+        /// Search under a different title than the game's own, without renaming the game.
+        /// </param>
+        public MetadataOutcome Download(
+            Game game,
+            CancellationToken cancelToken,
+            bool interactive = false,
+            string searchName = null)
         {
             if (game == null)
             {
@@ -58,6 +72,17 @@ namespace LibraryEntryDuplicator.Services
 
             try
             {
+                // Providers only read Name, release year and library ids off the request, so a
+                // proxy lets the user search under a corrected title while the results still
+                // land on the real game — and it can't be mutated by a misbehaving provider.
+                var requestGame = game;
+                if (!string.IsNullOrWhiteSpace(searchName) &&
+                    !string.Equals(searchName.Trim(), game.Name, StringComparison.Ordinal))
+                {
+                    requestGame = game.GetCopy();
+                    requestGame.Name = searchName.Trim();
+                }
+
                 foreach (var source in sources)
                 {
                     if (cancelToken.IsCancellationRequested || wanted.Count == 0)
@@ -65,7 +90,7 @@ namespace LibraryEntryDuplicator.Services
                         break;
                     }
 
-                    var filled = PullFrom(source, game, wanted, cancelToken);
+                    var filled = PullFrom(source, game, requestGame, wanted, cancelToken, interactive);
                     if (filled.Count > 0)
                     {
                         outcome.FieldsSet.AddRange(filled);
@@ -100,15 +125,17 @@ namespace LibraryEntryDuplicator.Services
         private List<MetadataField> PullFrom(
             IMetadataProviderSource source,
             Game game,
+            Game requestGame,
             HashSet<MetadataField> wanted,
-            CancellationToken cancelToken)
+            CancellationToken cancelToken,
+            bool interactive)
         {
             var filled = new List<MetadataField>();
 
             OnDemandMetadataProvider provider = null;
             try
             {
-                provider = source.CreateProvider(game);
+                provider = source.CreateProvider(requestGame, background: !interactive);
                 if (provider == null)
                 {
                     return filled;

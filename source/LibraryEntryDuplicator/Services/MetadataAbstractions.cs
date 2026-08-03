@@ -33,7 +33,12 @@ namespace LibraryEntryDuplicator.Services
         /// Opens a provider for one game. The caller disposes it.
         /// Returns null when this source can't handle the game.
         /// </summary>
-        OnDemandMetadataProvider CreateProvider(Game game);
+        /// <param name="background">
+        /// True to match automatically. False lets the provider show its own match picker —
+        /// which is what makes an ambiguous title like "Avatar" resolvable — but it is modal,
+        /// so it must only be used on the UI thread.
+        /// </param>
+        OnDemandMetadataProvider CreateProvider(Game game, bool background);
     }
 
     /// <summary>

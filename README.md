@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.4.0 preview.** Builds clean with 125 passing unit tests. Being actively tested
+> **Status: v0.5.0 preview.** Builds clean with 134 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -116,6 +116,14 @@ Select the entries and choose **`Download metadata and badge covers`** to pick b
 afterwards, without recreating anything. Use it when metadata found no match first time, a
 provider was down, or you had the automatic steps switched off.
 
+It offers two modes:
+
+- **Automatic** — matches on the entry name, as creation does
+- **Choose each match** — steps through entries one at a time, letting you correct the search
+  title and pick the right result. Use this for ambiguous titles: searching "Avatar" will
+  otherwise happily match the wrong game. The search title is separate from the entry name, so
+  correcting it doesn't rename anything.
+
 `Apply cover badges` does the badge step alone, for entries that already have covers.
 
 If a run finds no metadata, `%AppData%\Playnite\playnite.log` says why — the add-on logs which
@@ -129,12 +137,18 @@ visually distinct from installed ones.
 
 Pick a platform per row when creating, or select entries later and choose `Apply cover badges`.
 
+Badged entries are automatically tagged **`Remote Play`**, so they're easy to filter. The tag
+name is configurable in settings and blank disables it; an optional second tag names the
+service (`Xbox Remote Play`, `PlayStation Remote Play`). Entries without a badge are never
+tagged.
+
 - **It won't double-badge.** Running it twice is a no-op. The unbadged original is kept in the
   add-on's user-data folder, so `Regenerate cover badges` always composites from the clean
   original rather than stacking a second badge.
-- **It won't guess at unfamiliar covers.** Badge geometry is defined against an 810×1080
-  canvas. Other sizes are skipped and reported, unless you switch the fit policy to
-  *proportional* in settings.
+- **It handles any cover size.** Badge geometry is authored for an 810×1080 canvas; other
+  sizes get the badge scaled by cover width, preserving its aspect ratio and bottom-right
+  anchoring. Metadata providers return a real spread of sizes, so this is the default. Switch
+  the fit policy to *strict* in settings to badge only exact-size covers.
 - **Failures are per-entry and non-destructive.** An entry whose cover can't be processed keeps
   the cover it had; the run continues.
 

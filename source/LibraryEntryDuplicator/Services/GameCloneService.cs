@@ -243,9 +243,10 @@ namespace LibraryEntryDuplicator.Services
                 clone.PlatformIds = new List<Guid> { references.EnsurePlatform(rules.OverridePlatform.Trim()) };
             }
 
-            if (!string.IsNullOrWhiteSpace(rules.AddTag))
+            foreach (var tag in (rules.AddTags ?? new List<string>())
+                         .Where(t => !string.IsNullOrWhiteSpace(t)))
             {
-                var tagId = references.EnsureTag(rules.AddTag.Trim());
+                var tagId = references.EnsureTag(tag.Trim());
                 if (clone.TagIds == null)
                 {
                     clone.TagIds = new List<Guid>();

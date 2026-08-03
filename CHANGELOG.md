@@ -8,6 +8,34 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.5.0] — 2026-08-03
+
+### Changed
+
+- **Badge fit policy now defaults to proportional.** Strict was the original choice, made
+  before there was any real data. In practice metadata providers return covers in a spread of
+  sizes — 600×800 and 810×1080 in the same batch — and strict silently skipped about half of
+  them. Scaling by cover width preserves the badge's aspect ratio and bottom-right anchoring,
+  so refusing to badge was the worse trade. Strict is still available in settings.
+- Skip messages now name the offending entry and its actual cover size, rather than just a
+  count.
+
+### Added
+
+- **Automatic `Remote Play` tag** on entries that carry a badge. Applied only to entries with
+  a platform selected, so a general-purpose duplicate run never picks up a cloud-gaming tag it
+  has no business having. The tag name is configurable, blank disables it, and an optional
+  second tag names the service (`Xbox Remote Play`, `PlayStation Remote Play`) for filtering
+  one apart from the other.
+- **`Choose each match` when finishing entries manually.** `Download metadata and badge covers`
+  now offers a choice: match automatically as before, or step through entries one at a time —
+  correcting the search title and picking the right result from the provider's own picker.
+  Fixes ambiguous titles matching the wrong game (typing "Avatar" and getting the wrong one).
+  - The search title is independent of the entry name, so the entry keeps what you called it
+  - Interactive matching runs on the UI thread rather than inside a progress dialog, because
+    the provider's picker is modal
+  - Cancelling one entry's prompt skips that entry, not the whole run
+
 ## [0.4.0] — 2026-08-03
 
 ### Changed
@@ -130,6 +158,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.5.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.3.0
 [0.2.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.2.0

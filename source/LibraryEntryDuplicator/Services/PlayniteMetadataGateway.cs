@@ -25,13 +25,14 @@ namespace LibraryEntryDuplicator.Services
 
         public string Name => plugin.Name;
 
-        public OnDemandMetadataProvider CreateProvider(Game game)
+        public OnDemandMetadataProvider CreateProvider(Game game, bool background)
         {
             try
             {
-                // Background download: providers must not pop their own selection UI, since
-                // this runs unattended inside a progress dialog over many games.
-                return plugin.GetMetadataProvider(new MetadataRequestOptions(game, true));
+                // background: true matches on name alone and silently gives up when it can't.
+                // false lets the provider show its own match picker, which is modal — only
+                // ever passed from the UI thread.
+                return plugin.GetMetadataProvider(new MetadataRequestOptions(game, background));
             }
             catch (Exception ex)
             {
