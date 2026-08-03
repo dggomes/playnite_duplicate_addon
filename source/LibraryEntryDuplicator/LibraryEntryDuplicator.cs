@@ -82,17 +82,6 @@ namespace LibraryEntryDuplicator
                 Action = a => SafeRun(() => DuplicateGames(a.Games))
             };
 
-            // Bulk creation needs a single unambiguous template.
-            if (args.Games.Count == 1)
-            {
-                yield return new GameMenuItem
-                {
-                    Description = "Create multiple copies...",
-                    MenuSection = MenuSection,
-                    Action = a => SafeRun(() => BulkCreate(a.Games[0]))
-                };
-            }
-
             yield return new GameMenuItem
             {
                 Description = "Download metadata and badge covers",
@@ -182,6 +171,21 @@ namespace LibraryEntryDuplicator
                 return;
             }
 
+            // The dialog already drops blanks and de-duplicates within the run, so the only
+            // collision left to warn about is with entries already in the library.
+            if (settings.Settings.WarnWhenNameExists)
+            {
+                var libraryNames = new HashSet<string>(
+                    PlayniteApi.Database.Games.Select(g => g.Name).Where(n => n != null),
+                    StringComparer.OrdinalIgnoreCase);
+                var clashes = request.Entries.Count(e => libraryNames.Contains(e.Name));
+
+                if (clashes > 0 && !ConfirmExisting(request.Entries.Count, clashes))
+                {
+                    return;
+                }
+            }
+
             var adapted = AdaptRulesForDuplicateRun(
                 request.Rules,
                 request.Entries.Select(e => e.Name).ToList(),
@@ -226,71 +230,6 @@ namespace LibraryEntryDuplicator
                 ReportResult(result, RunPostCreation(result, adapted, request.Finish));
             }
         }
-
-
-        // -------------------------------------------------------------------- bulk create
-
-        private void BulkCreate(Game template)
-        {
-            var defaults = settings.Settings.DistinctEntryDefaults ?? CopyRules.DistinctEntryDefaults();
-            var request = BulkCreateWindow.Show(
-                PlayniteApi.Dialogs, template.Name, defaults, DefaultFinishMode());
-            if (request == null)
-            {
-                return;
-            }
-
-            var entries = request.Entries;
-
-            // The dialog already trims, drops blanks and de-duplicates within the run, so the
-            // only thing left to warn about is collisions with the existing library.
-            var existingCount = 0;
-            if (settings.Settings.WarnWhenNameExists)
-            {
-                var libraryNames = new HashSet<string>(
-                    PlayniteApi.Database.Games.Select(g => g.Name).Where(n => n != null),
-                    StringComparer.OrdinalIgnoreCase);
-                existingCount = entries.Count(e => libraryNames.Contains(e.Name));
-
-                if (existingCount > 0 && !ConfirmExisting(entries.Count, existingCount))
-                {
-                    return;
-                }
-            }
-
-            var work = entries
-                .Select(entry => new KeyValuePair<Game, DuplicateEntry>(template, entry))
-                .ToList();
-
-            BulkCreateResult result = null;
-            var progress = PlayniteApi.Dialogs.ActivateGlobalProgress(
-                args =>
-                {
-                    args.ProgressMaxValue = work.Count;
-                    result = CreateClones(work, request.Rules, args);
-                },
-                new GlobalProgressOptions($"Creating {work.Count} entries...", true)
-                {
-                    IsIndeterminate = false
-                });
-
-            if (progress.Error != null)
-            {
-                logger.Error(progress.Error, "Bulk create failed.");
-                PlayniteApi.Dialogs.ShowErrorMessage(
-                    "Creating entries failed:\n\n" + progress.Error.Message, DialogCaption);
-                return;
-            }
-
-            if (result == null)
-            {
-                return;
-            }
-
-            result.ExistingInLibraryCount = existingCount;
-            ReportResult(result, RunPostCreation(result, request.Rules, request.Finish));
-        }
-
         private bool ConfirmExisting(int total, int existingCount)
         {
             return PlayniteApi.Dialogs.ShowMessage(
@@ -315,23 +254,28 @@ namespace LibraryEntryDuplicator
         private CopyRules AdaptRulesForDuplicateRun(CopyRules rules, List<string> names, Game template)
         {
             var renamed = names.Any(n => !string.Equals(n, template.Name, StringComparison.OrdinalIgnoreCase));
+            if (!renamed)
+            {
+                // Same name means a straight copy: inherit everything, as the dialog shows.
+                return rules;
+            }
+
+            // Renaming makes these different games, so they take the distinct-entry shape —
+            // launch settings only, everything title-specific left for the metadata download
+            // to fill in per entry. Anything the user explicitly ticked on in the dialog is
+            // respected; this only turns things off.
+            var distinct = CopyRules.DistinctEntryDefaults();
             var adapted = rules.Clone();
 
-            if (settings.Settings.AutoApplyBadges && renamed)
-            {
-                adapted.RemotePlayPlatform = AskBadgePlatform(names.Count);
-            }
-
-            // Only clear when these really are different games. An exact-name copy still gets
-            // the template's artwork and description, as before.
-            if (renamed && settings.Settings.AutoDownloadMetadata)
-            {
-                adapted.CopyDescription = false;
-                adapted.CopyTitleProperties = false;
-                adapted.CopyReleaseInfo = false;
-                adapted.CopyNotes = false;
-                adapted.Media = MediaMode.Clear;
-            }
+            adapted.CopyScripts &= distinct.CopyScripts;
+            adapted.CopyLinks &= distinct.CopyLinks;
+            adapted.CopyOrganization &= distinct.CopyOrganization;
+            adapted.CopySortingName &= distinct.CopySortingName;
+            adapted.CopyDescription &= distinct.CopyDescription;
+            adapted.CopyTitleProperties &= distinct.CopyTitleProperties;
+            adapted.CopyReleaseInfo &= distinct.CopyReleaseInfo;
+            adapted.CopyNotes &= distinct.CopyNotes;
+            adapted.Media = MediaMode.Clear;
 
             return adapted;
         }
@@ -1331,11 +1275,6 @@ namespace LibraryEntryDuplicator
             return text.ToString();
         }
 
-        private bool NameExists(string name)
-        {
-            return PlayniteApi.Database.Games.Any(
-                g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase));
-        }
 
         /// <summary>
         /// Menu actions run on the UI thread; an escaping exception would surface as an

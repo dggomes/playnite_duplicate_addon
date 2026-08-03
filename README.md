@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.8.1 preview.** Builds clean with 144 passing unit tests. Being actively tested
+> **Status: v0.9.0 preview.** Builds clean with 146 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -50,7 +50,6 @@ Anywhere one launch configuration should appear as several library entries:
 Right-click a game
 └── Duplicate Entry
     ├── Duplicate entry...
-    ├── Create multiple copies...
     ├── Download metadata and badge covers
     ├── Apply cover badges
     ├── Switch badge platform...
@@ -61,35 +60,32 @@ Right-click a game
 Entries are created directly through the Playnite SDK — no folder scanners, no generated `.exe`
 shims, no editing Playnite's database files.
 
-### Duplicate one or more entries
+### Duplicate one entry, or fifty
 
-`Duplicate entry...` opens the same row-based dialog as bulk creation, with the first row
-prefilled `Name (Copy)`. Edit it, add rows for more copies, and hit Create — so one, three or
-fifty copies are the same single trip through the menu.
+`Duplicate entry...` opens a dialog with one row per entry. The first row is prefilled
+`Name (Copy)`; edit it, add rows for more, and hit Create. One copy or fifty is the same single
+trip through the menu.
 
-Each copy keeps the original's launch action but gets a fresh identity and no play history.
+Every copy keeps the original's launch action but gets a fresh identity and no play history.
 
-If you give the copies **different names**, the add-on treats them as distinct games: it clears
-the template's description and artwork so each can receive its own metadata, and asks whether
-you want cover badges. A copy that keeps the template's exact name is treated as a straight
-duplicate and inherits everything.
+**What you name them decides how much they inherit:**
 
-### Create many at once
+- **Keep the prefilled `(Copy)` name** — a straight duplicate that inherits everything
+- **Rename the rows** — they're treated as distinct games, so only the launch settings carry
+  over and everything title-specific is left for the metadata download to fill in per entry
+
+Each row also has its own badge selector, so one batch can mix services freely.
+
+### Building a cloud-gaming library
 
 1. Get **one** entry working — the right launch command, confirmed to actually launch.
-2. Right-click it → `Duplicate Entry` → `Create multiple copies...`
-3. Fill in a row per entry: a name, and optionally a **badge** (Xbox, PlayStation,
-   GeForce NOW, Amazon Luna, or none).
-   Typing in the last row adds another, or use `Paste list...` to fill rows from a pasted
-   block. `Set all badges to first` applies row one's choice to everything.
-4. Review the copy rules. By default copies inherit **only the launch settings** — the launch
-   action and install directory/state. Everything else describes the template's own title, so
-   it's cleared and filled in per entry by the metadata download. Tick anything back on that
-   you do want carried over.
-5. **Create.**
-
-A batch can mix platforms freely — an Xbox row and a PlayStation row in the same run each get
-the right badge, because the choice is recorded per entry.
+2. Right-click it → `Duplicate Entry` → `Duplicate entry...`
+3. Fill in a row per game: a name, and optionally a **badge** (Xbox, PlayStation, GeForce NOW,
+   Amazon Luna, or none). Typing in the last row adds another, or use `Paste list...` to fill
+   rows from a pasted block. `Set all badges to first` applies row one's choice to everything.
+4. Review the copy rules if you want — renamed rows already default to launch settings only.
+5. Choose how metadata should be matched under **After creating**.
+6. **Create.**
 
 **Back up your Playnite profile before your first large run** — `Settings > Backup`.
 
@@ -153,8 +149,11 @@ service (`Xbox Remote Play`, `PlayStation Remote Play`). Entries without a badge
 tagged.
 
 - **It won't double-badge.** Running it twice is a no-op. The unbadged original is kept in the
-  add-on's user-data folder, so `Regenerate cover badges` always composites from the clean
-  original rather than stacking a second badge.
+  add-on's user-data folder, so `Regenerate cover badges` and platform switching always
+  composite from clean artwork rather than stacking a second badge.
+- **Replacing a cover works as you'd expect.** Download better artwork for an already-badged
+  entry and badge it again — the new cover gets the badge, and becomes the original that future
+  switches composite from.
 - **It handles any cover size.** Badge geometry is authored for an 810×1080 canvas; other
   sizes get the badge scaled by cover width, preserving its aspect ratio and bottom-right
   anchoring. Metadata providers return a real spread of sizes, so this is the default. Switch

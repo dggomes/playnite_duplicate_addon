@@ -217,14 +217,19 @@ namespace LibraryEntryDuplicator.Services
         {
             isPristine = false;
 
-            if (!string.IsNullOrEmpty(record?.OriginalCoverFile) && File.Exists(record.OriginalCoverFile))
-            {
-                isPristine = true;
-                return record.OriginalCoverFile;
-            }
-
+            // The preserved original is only valid while the game still wears the badge that
+            // was made from it. Once the cover has changed — a metadata download, a manual
+            // pick, anything — that original describes an image the user has replaced, and
+            // compositing onto it would quietly restore the old artwork. Only trust it when
+            // the current cover is still the badged one this add-on produced.
             if (alreadyBadged)
             {
+                if (!string.IsNullOrEmpty(record?.OriginalCoverFile) && File.Exists(record.OriginalCoverFile))
+                {
+                    isPristine = true;
+                    return record.OriginalCoverFile;
+                }
+
                 // Regenerating, but the pristine copy is gone. Re-badging the badged cover
                 // would double up, so refuse rather than produce a wrong image.
                 return null;
