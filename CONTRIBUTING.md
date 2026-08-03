@@ -56,6 +56,26 @@ extension load failures and unhandled exceptions from menu actions both land the
 For a clone that doesn't launch, include the template's and the clone's `Path`, `Arguments`,
 and `WorkingDir` from the game edit dialog.
 
+## Third-party assets and trademarks
+
+This is an independent, unofficial project with no affiliation to Playnite, Microsoft, Sony,
+NVIDIA, Valve, or any other platform — see [`NOTICE.md`](NOTICE.md).
+
+Two rules follow from that:
+
+- **Don't contribute artwork you don't have the right to redistribute.** The badge images
+  already in `source/LibraryEntryDuplicator/Resources/` carry third-party trademarks and are
+  documented as such. Don't add more branded assets. If you want a badge for another platform,
+  add the plumbing (`RemotePlayPlatform`, `BadgeAssetProvider.FileNameFor`) and let users
+  supply their own image via the settings path override.
+- **Don't imply endorsement.** Platform and product names may be used to describe what the
+  add-on interoperates with. They may not be used in a way that suggests this project is
+  official, approved, or affiliated.
+
+If you add or change a bundled asset, update `NOTICE.md` and
+`source/LibraryEntryDuplicator/Resources/README.md` in the same PR.
+
 ## License
 
-Contributions are licensed under the [MIT License](LICENSE).
+Contributions are licensed under the [MIT License](LICENSE), which covers this project's
+source code — not third-party trademarks or artwork.

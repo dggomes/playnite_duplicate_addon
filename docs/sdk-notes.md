@@ -143,7 +143,7 @@ public virtual IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs a
 `GameMenuItemActionArgs` exposes `List<Game> Games` and `GameMenuItem SourceItem`.
 
 **Nesting uses `|`.** `MenuHelpers.GenerateMenuParents` splits `MenuSection` on `|`, so
-`"Remote Play Duplicator|Advanced"` produces a two-level submenu. `""` or `null` puts the item
+`"Duplicate Entry|Advanced"` produces a two-level submenu. `""` or `null` puts the item
 at the context-menu root.
 
 **A leading `@` is main-menu-only.** `MainMenu.cs` special-cases `MenuSection == "@"` and
@@ -200,14 +200,59 @@ void OpenEditDialog(List<Guid> gameIds);
 `SelectGames` + `SwitchToLibraryView` is how the add-on hands created entries to the user for
 metadata download.
 
-**There is no public API to trigger a metadata download.** Grepping `IPlayniteAPI`,
-`IGameDatabase`, `IMainViewAPI`, and `Plugin` for `DownloadMetadata` / `MetadataDownload`
-returns nothing. The full `IPlayniteAPI` surface is `MainView`, `Database`, `Dialogs`, `Paths`,
-`Notifications`, `ApplicationInfo`, `WebViews`, `Resources`, `UriHandler`, `ApplicationSettings`,
-`Addons`, `Emulation`, plus `ExpandGameVariables`, `StartGame`, `InstallGame`, `UninstallGame`,
-`AddCustomElementSupport`, `AddSettingsSupport`, `AddConvertersSupport`,
-`GetConnectedControllers`. Selecting the games and telling the user to run the built-in
-command is the best available option.
+## Metadata download
+
+There is no single call equivalent to `Library > Download metadata...` — grepping
+`IPlayniteAPI`, `IGameDatabase`, `IMainViewAPI` and `Plugin` for `DownloadMetadata` /
+`MetadataDownload` returns nothing.
+
+**But the pieces that dialog is built on are fully public**, so a plugin can drive the user's
+own metadata extensions directly:
+
+```csharp
+foreach (var plugin in PlayniteApi.Addons.Plugins.OfType<MetadataPlugin>())
+{
+    using (var provider = plugin.GetMetadataProvider(new MetadataRequestOptions(game, true)))
+    {
+        if (provider.AvailableFields.Contains(MetadataField.CoverImage))
+        {
+            MetadataFile cover = provider.GetCoverImage(new GetMetadataFieldArgs());
+        }
+    }
+}
+```
+
+- `IAddons.Plugins` → `List<Plugin>`; filter for `MetadataPlugin`
+- `MetadataPlugin` — `Name`, `SupportedFields`, `GetMetadataProvider(MetadataRequestOptions)`
+- `MetadataRequestOptions(Game gameData, bool backgroundDownload)` — pass `true` so providers
+  don't pop their own selection UI
+- `OnDemandMetadataProvider : IDisposable` — `AvailableFields` plus `GetName`, `GetDescription`,
+  `GetCoverImage`, `GetBackgroundImage`, `GetIcon`, `GetGenres`, `GetDevelopers`,
+  `GetPublishers`, `GetFeatures`, `GetTags`, `GetAgeRatings`, `GetSeries`, `GetRegions`,
+  `GetPlatforms`, `GetReleaseDate`, `GetCriticScore`, `GetCommunityScore`, `GetLinks`,
+  `GetInstallSize`
+- `MetadataField` enum: `Name=0, Genres=1, ReleaseDate=2, Developers=3, Publishers=4, Tags=5,
+  Description=6, Links=7, CriticScore=8, CommunityScore=9, Icon=10, CoverImage=11,
+  BackgroundImage=12, Features=13, AgeRating=14, Series=15, Region=16, Platform=17,
+  InstallSize=18`
+- `MetadataFile` — `Path` (local path *or* URL), `Content` (bytes), `FileName`, `HasContent`
+
+Two gotchas:
+
+- **`GetMetadataFieldArgs.CancelToken` is read-only.** There's a parameterless constructor and
+  no way to inject your own token, so cancellation has to be honoured by your own loop.
+- **There is no HTTP downloader in the SDK.** A `MetadataFile` may carry only a URL, so you
+  need your own fetch — and on .NET Framework 4.6.2 that means setting
+  `ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12` first, or image CDNs
+  will refuse the connection.
+
+Converting provider output into library objects is also supported directly:
+`IItemCollection<T>.Add(IEnumerable<MetadataProperty>)` returns the resolved items, matching
+existing entries by name and creating only what's missing. `MetadataProperty` has three
+concrete forms — `MetadataNameProperty`, `MetadataIdProperty`, `MetadataSpecProperty`.
+
+`IMainViewAPI.SelectGames` + `SwitchToLibraryView` remain useful for handing results back to
+the user, but they're no longer the only option.
 
 ## `GameAction`
 

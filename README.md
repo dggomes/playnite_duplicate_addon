@@ -1,140 +1,152 @@
-# Remote Play Duplicator
+# Library Entry Duplicator
 
-A [Playnite](https://playnite.link) add-on that duplicates a game entry, and bulk-creates many
-library entries from a single template — so one cloud-gaming launch command can become fifty
-proper-looking games in your library.
+A [Playnite](https://playnite.link) add-on that duplicates library entries — one at a time, or
+fifty at once from a single template — then optionally fills in their metadata and badges
+their covers.
 
-> **Status: v1 code complete, awaiting hardware verification.**
-> Builds clean and all 45 unit tests pass — but it has **not yet been run inside Playnite**,
-> because that needs Windows. Treat it as untested until someone confirms the
-> [manual checks](docs/implementation-plan.md#15-testing). Progress is tracked in the
-> [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
+> **Status: v0.2.0 preview.** Builds clean with 122 passing unit tests. Being actively tested
+> in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
+> the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
 ---
 
-## The problem
+## Why this exists
 
-Cloud gaming services don't have a Playnite library integration. You end up with one entry
+I built this to solve a specific problem of my own, and it remains my primary use for it.
+
+Cloud gaming services have no Playnite library integration. You end up with a single entry
 called something like *"Better xCloud"* that launches a browser, and no way to see the games
-you actually play.
+you actually play. The usual workarounds are to hand-create an entry per game — retyping the
+same `msedge_proxy.exe --app-id=... --app-url=...` command every time — or to build a folder of
+dummy `.exe` files and point Playnite's scanner at it.
 
-The usual workaround is to hand-create a Playnite entry per game, retyping the same
-`msedge_proxy.exe --app-id=... --app-url=...` command every time — or to build a folder of dummy
-`.exe` files and point Playnite's scanner at it.
+I wanted one template entry to become fifty proper-looking games, each with its own name,
+artwork and metadata, all launching the same remote-play command. And I wanted the covers to
+carry a small badge marking them as streamed rather than installed.
 
-## What this does
+**But that turned out to be one instance of a much more general problem:** *one launch
+configuration, many library entries.* So the add-on is built around that shape instead, and the
+cloud-gaming workflow is just the case I happen to run. Nothing in the core is specific to it —
+the cover badging is an opt-in extra, and everything else works the same whatever your template
+launches.
 
-Right-click your one template entry, paste a list of game names, and get one real Playnite
-entry per name. Every entry launches the same remote-play command; each one has its own name,
-its own artwork, and its own metadata.
+## What it's useful for
+
+Anywhere one launch configuration should appear as several library entries:
+
+- **Cloud gaming** — Xbox Cloud Gaming / Better xCloud, GeForce NOW, PlayStation Remote Play,
+  Amazon Luna: one browser or PWA command, many games
+- **Local streaming** — Moonlight / Sunshine, Steam Link
+- **Emulators** — one emulator profile, many ROMs; or the same game under different cores
+- **Modded and vanilla variants** of the same game, side by side
+- **Different launch configurations** — VR vs flat, different renderers, different mod loaders,
+  DLC-specific shortcuts
+- **Regional or multi-account entries** that share an executable
+- Or simply **copying an entry you spent time configuring** so you don't set it up twice
+
+## How it works
 
 ```
-Right-click "Better xCloud Remote Play"
-└── Remote Play Duplicator
-    ├── Duplicate game...
-    └── Create remote-play copies...
+Right-click a game
+└── Duplicate Entry
+    ├── Duplicate entry...
+    ├── Create multiple copies...
+    ├── Apply cover badges
+    └── Advanced
+        └── Regenerate cover badges
 ```
 
-Paste:
+Entries are created directly through the Playnite SDK — no folder scanners, no generated `.exe`
+shims, no editing Playnite's database files.
 
-```
-Halo Infinite
-Forza Horizon 5
-Gears 5
-```
+### Duplicate one or more entries
 
-Get three entries that each launch xCloud, ready for Playnite's built-in
-`Library > Download metadata...` to fill in covers and descriptions.
+`Duplicate entry...` prompts for a name, creates the copy, and asks again — so several copies
+from one template take a single trip through the menu. Cancel when you're done.
 
-Entries are created directly through the Playnite SDK — no folder scanners, no generated
-`.exe` shims, no editing Playnite's database files.
+Each copy keeps the original's launch action but gets a fresh identity and no play history.
 
-### Not just xCloud
+If you give the copies **different names**, the add-on treats them as distinct games: it clears
+the template's description and artwork so each can receive its own metadata, and asks whether
+you want cover badges. A copy that keeps the template's exact name is treated as a straight
+duplicate and inherits everything.
 
-Nothing in the add-on is specific to Microsoft Edge or xCloud. It copies whatever launch
-action the template has, so it works equally for:
+### Create many at once
 
-- Xbox Remote Play / Xbox Cloud Gaming
-- GeForce NOW browser and PWA entries
-- Moonlight / Sunshine
-- Steam Link
-- PlayStation Remote Play
-- Emulator profile variants and modded game variants
+1. Get **one** entry working — the right launch command, confirmed to actually launch.
+2. Right-click it → `Duplicate Entry` → `Create multiple copies...`
+3. Paste one name per line.
+4. Review the copy rules. The defaults deliberately **clear artwork and title-specific
+   metadata**, so each new entry can receive its own.
+5. Optionally pick a cover badge (see below).
+6. **Create.**
 
-## Features
+**Back up your Playnite profile before your first large run** — `Settings > Backup`.
 
-**Implemented**
+### What happens after creation
 
-- `Duplicate game...` — clone one entry under a new name, or several at once
-- `Create remote-play copies...` — paste a list, get one entry per line
-- Explicit, configurable copy rules per field group (actions, scripts, links, organization, media, metadata)
-- Safe-by-default identity handling: clones become manual games and are never claimed by the
-  library plugin that owned the template
-- Per-clone artwork copies, so deleting or re-covering one entry can't damage another
-- Progress dialog and result summary for bulk runs, with **Undo**
-- Created entries are auto-selected in the library view, ready for metadata download
-- Optional auto-tagging and source/platform overrides, reusing existing library objects
+By default, a run continues into two more steps:
 
-**Later**
+1. **Metadata download** — uses whichever metadata extensions you already have installed (IGDB
+   or otherwise). No API key of its own and no second metadata client. Only empty fields are
+   filled, so curated entries are left alone, and existing tags survive a provider that also
+   supplies tags.
+2. **Cover badging** — *only if you asked for it.* Runs after metadata because it needs a
+   downloaded cover to composite onto.
 
-- Preview grid with editable display names and metadata search names
-- `Name | Search Name | Sort Name` input syntax
-- Import names from `.txt` / `.csv`
-- Saved copy presets, per-service (xCloud, GFN, Moonlight, …)
-- Optional "cloud" badge overlay on downloaded covers
+Both are toggleable in settings. Turn them off and the created entries are simply selected for
+you, ready to run `Library > Download metadata...` yourself.
 
-See [`docs/implementation-plan.md`](docs/implementation-plan.md) §20 for the full backlog.
+The result dialog reports what each step managed. Anything that couldn't be done is listed
+rather than silently skipped, and there's an **Undo** that removes exactly what the run created.
+
+## Cover badges (optional)
+
+This is the one cloud-gaming-specific feature, and it's entirely opt-in. It composites a
+Remote Play badge into the bottom-right of a downloaded cover, so streamed entries are
+visually distinct from installed ones.
+
+Pick a platform when creating, or select entries later and choose `Apply cover badges`.
+
+- **It won't double-badge.** Running it twice is a no-op. The unbadged original is kept in the
+  add-on's user-data folder, so `Regenerate cover badges` always composites from the clean
+  original rather than stacking a second badge.
+- **It won't guess at unfamiliar covers.** Badge geometry is defined against an 810×1080
+  canvas. Other sizes are skipped and reported, unless you switch the fit policy to
+  *proportional* in settings.
+- **Failures are per-entry and non-destructive.** An entry whose cover can't be processed keeps
+  the cover it had; the run continues.
+
+Badge artwork ships with the add-on, and you can point at your own PNGs in settings. The
+bundled images carry third-party trademarks — see
+[Trademarks and affiliation](#trademarks-and-affiliation).
 
 ## Requirements
 
 | | |
 |---|---|
-| Playnite | 10.x (developed against 10.56) |
-| SDK | PlayniteSDK 6.16.0 |
+| Playnite | 10.x — **must ship SDK 6.16 or newer**; older builds refuse to load the add-on |
 | Runtime | .NET Framework 4.6.2 |
 | OS | Windows (Playnite is Windows-only) |
 
-Playnite 11 support is a later compatibility phase — see plan §19.
+Playnite 11 support is a later compatibility phase — see the plan's §19.
 
 ## Installation
 
-No `.pext` has been published yet. To run it today, build from source on Windows:
+Download the `.pext` from [Releases](https://github.com/dggomes/playnite_duplicate_addon/releases),
+drag it onto the Playnite window (or `Add-ons > Install from file`), and restart.
+
+To build from source instead:
 
 ```bash
-dotnet build source/RemotePlayDuplicator -c Release
+dotnet build source/LibraryEntryDuplicator -c Release
 ```
 
-Then in Playnite: `Settings > For developers > External extensions` → add
-`source/RemotePlayDuplicator/bin/Release` → restart Playnite.
+Then point Playnite at `source/LibraryEntryDuplicator/bin/Release` via
+`Settings > For developers > External extensions`, and restart.
 
 Building and testing work on macOS and Linux too; only running Playnite needs Windows. See
 [`docs/development.md`](docs/development.md).
-
-Once there is a release: download the `.pext`, drag it onto the Playnite window (or
-`Add-ons > Install from file`), restart.
-
-## Usage
-
-### Duplicate one game
-
-Right-click a game → `Remote Play Duplicator` → `Duplicate game...`, enter a name, done. The
-clone keeps the original's launch action and artwork but gets a fresh identity and no play
-history.
-
-### Bulk-create remote-play entries
-
-1. Set up **one** working entry for your cloud service — get its launch command right and
-   confirm it actually launches.
-2. Right-click it → `Remote Play Duplicator` → `Create remote-play copies...`.
-3. Paste one game name per line.
-4. Review the copy rules. The bulk defaults deliberately **clear artwork and title-specific
-   metadata**, so each new entry can receive its own from a metadata provider.
-5. Click **Create**.
-6. The created entries are selected for you — run `Library > Download metadata...` to fill
-   them in.
-
-**Back up your Playnite profile before your first large bulk run.** `Playnite > Settings >
-Backup`.
 
 ## Documentation
 
@@ -143,34 +155,54 @@ Backup`.
 | [`docs/implementation-plan.md`](docs/implementation-plan.md) | Full design: scope, architecture, copy rules, phases, testing, risks |
 | [`docs/development.md`](docs/development.md) | Build environment, dev loop, packaging |
 | [`docs/sdk-notes.md`](docs/sdk-notes.md) | Verified Playnite SDK behaviour and the gotchas that shaped the design |
+| [`NOTICE.md`](NOTICE.md) | Affiliation, trademarks, third-party assets |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to contribute |
 | [`CHANGELOG.md`](CHANGELOG.md) | Release history |
 
 ## Troubleshooting
 
-**A created game doesn't launch.** Compare its play action against the template — `Path`,
-`Arguments`, and `WorkingDir` in particular. If the template uses a relative path, the clone
-inherits it; make it absolute.
+**"Extension failed to load properly."** Your Playnite ships an older SDK than the add-on was
+built against — Playnite refuses any plugin referencing a newer SDK than its own. Update
+Playnite. `%AppData%\Playnite\playnite.log` confirms it: *"Plugin doesn't support current
+version of Playnite SDK"*.
+
+**A created entry doesn't launch.** Compare its play action against the template — `Path`,
+`Arguments` and `WorkingDir` in particular. Relative paths are inherited as-is; make them
+absolute.
 
 **Metadata downloaded the wrong artwork.** Edit the entry's name to the exact official title
-and re-run the metadata download. Punctuation matters to most providers — `Halo 3: ODST`
-matches better than `Halo 3 ODST`.
+and re-run. Punctuation matters to most providers — `Halo 3: ODST` beats `Halo 3 ODST`.
 
-**Every entry shows the same cover.** The run used *reuse template media* instead of *clear
-media*. Clear the artwork on the created entries and re-run metadata download.
+**Every entry shows the same cover.** The run used *reuse artwork* rather than *clear*. Clear
+the artwork on the created entries and re-run the metadata download.
 
-**Entries disappeared after a library update.** The clones were left owned by the library
-plugin that imported the template. Recreate them with the default manual-safe copy rules,
-which detach clones from the source integration.
+**Entries disappeared after a library update.** The copies were left owned by the library
+plugin that imported the template. Recreate them with the default copy rules, which detach
+copies from the source integration.
+
+**Covers were skipped during badging.** They weren't 810×1080. Either switch the fit policy to
+*proportional* in settings, or leave them unbadged.
 
 ## Contributing
 
-Issues and pull requests welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Because Playnite
-is Windows-only, any change touching the SDK needs to be manually verified in a real Playnite
-profile; the plan's §15 test matrix is the checklist.
+Issues and pull requests welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Because Playnite is
+Windows-only, any change touching the SDK needs manual verification in a real profile.
 
 ## License
 
-[MIT](LICENSE) © Daniel Gomes
+Source code is [MIT licensed](LICENSE) © 2026 Daniel Gomes.
 
-Not affiliated with Playnite, Microsoft, or any cloud gaming provider.
+## Trademarks and affiliation
+
+**This is an independent, unofficial community project.** It is not affiliated with, authorised
+by, endorsed by, or connected to Playnite, Microsoft (Xbox, Xbox Cloud Gaming), Sony
+Interactive Entertainment (PlayStation), NVIDIA (GeForce NOW), Valve (Steam), Better xCloud,
+Moonlight, or any other platform, storefront or metadata provider.
+
+All product names, logos and brands are the property of their respective owners, and are used
+here **only** to describe what this add-on interoperates with.
+
+The bundled Xbox and PlayStation badge images incorporate third-party trademarks and are
+**not** covered by this project's MIT licence — see [`NOTICE.md`](NOTICE.md) before
+redistributing or forking. You can point the add-on at your own badge images instead; nothing
+depends on the shipped files.

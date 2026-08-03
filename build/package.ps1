@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Resolve-Path "$PSScriptRoot\.."
-$project = Join-Path $repoRoot 'source\RemotePlayDuplicator'
+$project = Join-Path $repoRoot 'source\LibraryEntryDuplicator'
 $buildOutput = Join-Path $project 'bin\Release'
 
 if (-not (Test-Path $ToolboxPath)) {
@@ -27,7 +27,7 @@ if (-not (Test-Path $ToolboxPath)) {
 }
 
 Write-Host 'Running tests...' -ForegroundColor Cyan
-dotnet test (Join-Path $repoRoot 'tests\RemotePlayDuplicator.Tests') --nologo
+dotnet test (Join-Path $repoRoot 'tests\LibraryEntryDuplicator.Tests') --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 
 Write-Host 'Building Release...' -ForegroundColor Cyan
@@ -35,7 +35,7 @@ dotnet build $project -c Release --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 # Toolbox wants the directory holding extension.yaml and the built assembly.
-foreach ($required in 'extension.yaml', 'RemotePlayDuplicator.dll') {
+foreach ($required in 'extension.yaml', 'LibraryEntryDuplicator.dll') {
     if (-not (Test-Path (Join-Path $buildOutput $required))) {
         throw "Expected '$required' in '$buildOutput'."
     }

@@ -32,12 +32,12 @@ behaviour are all Windows-side, and so is the `.pext`.
 Any platform, from the repo root:
 
 ```bash
-dotnet build source/RemotePlayDuplicator -c Release
-dotnet test tests/RemotePlayDuplicator.Tests
+dotnet build source/LibraryEntryDuplicator -c Release
+dotnet test tests/LibraryEntryDuplicator.Tests
 ```
 
-Release output lands in `source/RemotePlayDuplicator/bin/Release/` and contains exactly what
-Playnite wants — `RemotePlayDuplicator.dll`, `extension.yaml`, `icon.png`. `Playnite.SDK.dll`
+Release output lands in `source/LibraryEntryDuplicator/bin/Release/` and contains exactly what
+Playnite wants — `LibraryEntryDuplicator.dll`, `extension.yaml`, `icon.png`. `Playnite.SDK.dll`
 is deliberately *not* copied there (`ExcludeAssets="runtime"` in the csproj): Playnite already
 has the SDK loaded, and shipping a second copy invites version conflicts.
 
@@ -79,7 +79,7 @@ never the install directory — extension install and update **replace** the ins
 ## Testing
 
 ```bash
-dotnet test tests/RemotePlayDuplicator.Tests
+dotnet test tests/LibraryEntryDuplicator.Tests
 ```
 
 The unit-testable surface is the pure logic: `BulkNameParser`, `CopyRules`, and
@@ -108,10 +108,10 @@ in a separate portable Playnite install.
 ## Packaging
 
 ```powershell
-& "$env:LOCALAPPDATA\Playnite\Toolbox.exe" pack "C:\src\playnite_duplicate_addon\source\RemotePlayDuplicator\bin\Release" "C:\src\playnite_duplicate_addon\dist"
+& "$env:LOCALAPPDATA\Playnite\Toolbox.exe" pack "C:\src\playnite_duplicate_addon\source\LibraryEntryDuplicator\bin\Release" "C:\src\playnite_duplicate_addon\dist"
 ```
 
-Produces `RemotePlayDuplicator_x_y_z.pext`. Confirm the exact folder Toolbox expects after
+Produces `LibraryEntryDuplicator_x_y_z.pext`. Confirm the exact folder Toolbox expects after
 generating — it wants the directory containing `extension.yaml` and the built assembly.
 
 Release checklist:
@@ -145,6 +145,37 @@ Nothing here needs Visual Studio — the .NET SDK alone is enough to build and t
 curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 8.0 --install-dir "$HOME/.dotnet"
 export PATH="$HOME/.dotnet:$PATH"
 ```
+
+## Cover badging
+
+The image pipeline is split so that almost all of it is testable off-Windows:
+
+| Piece | Platform | Tested |
+|---|---|---|
+| `CoverBadgeGeometry` — placement maths | any | ✅ unit |
+| `AlphaCompositor` — source-over blend on BGRA buffers | any | ✅ unit |
+| `CoverBadgeService` — ordering, idempotency, rollback | any | ✅ unit, with fakes |
+| `SystemDrawingImageCodec` — decode/encode/resample | Windows | ❌ manual |
+
+Only the codec touches GDI+. Everything above it works on plain `RawImage` byte buffers.
+
+`AlphaCompositor` was cross-validated against **Pillow** — the library the issue's original
+proof-of-concept used. Compositing the real 261×282 Xbox badge onto an 810×1080 gradient and
+comparing all 3,499,200 bytes against `Image.alpha_composite` gives a **byte-for-byte identical
+result**, max delta 0. If you change the blend maths, re-run that check rather than trusting
+the unit tests alone:
+
+```python
+cover.alpha_composite(badge, (518, 768))   # the reference this must match
+```
+
+Two invariants worth preserving if you touch `CoverBadgeService`:
+
+- **Nothing about the game is mutated until the derived JPEG is written and added to the
+  database.** Any earlier failure must leave the existing cover exactly as it was.
+- **The pristine original is preserved before the cover is replaced.** Playnite deletes the
+  previously referenced file the instant `CoverImage` changes, and regeneration must composite
+  from the clean original or it stacks a second badge.
 
 ## Project layout notes
 
