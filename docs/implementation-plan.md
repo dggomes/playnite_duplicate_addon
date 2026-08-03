@@ -1,4 +1,4 @@
-# Remote Play Duplicator — Implementation Plan
+# Library Entry Duplicator — Implementation Plan
 
 SDK facts verified 2026-08-03 against Playnite source, API docs, and NuGet.
 Supporting detail in [`sdk-notes.md`](sdk-notes.md); build environment in
@@ -26,16 +26,32 @@ Full setup, cross-machine authoring options, and packaging: [`development.md`](d
 
 ## 1. Objective
 
-Two related workflows:
+Solve the general shape: **one launch configuration, many library entries.**
 
-1. Duplicate a selected Playnite game entry into a new manual entry.
-2. Bulk-create many remote-play copies from one template entry, where every created game keeps
-   the same launch action but gets its own name and metadata.
+Two workflows:
 
-Primary use case: one Better xCloud / Xbox Remote Play template entry launches Microsoft Edge's
-PWA wrapper (`msedge_proxy.exe` with an Xbox web app ID). The user wants separate entries —
-*Halo Infinite*, *Forza Horizon 5*, *Gears 5* — each looking like its own game, supporting
-metadata download, and launching the same remote-play target.
+1. Duplicate a selected Playnite entry into a new manual entry — one at a time, repeatedly.
+2. Bulk-create many entries from one template, where every created entry keeps the same launch
+   action but gets its own name and metadata.
+
+### Where it came from
+
+The motivating case, and the author's own primary use, is cloud gaming. One Better xCloud /
+Xbox Cloud Gaming template entry launches Microsoft Edge's PWA wrapper (`msedge_proxy.exe` with
+an Xbox web app ID); the goal is separate entries — *Halo Infinite*, *Forza Horizon 5*,
+*Gears 5* — each looking like its own game, supporting metadata download, and launching the
+same remote-play target. Optionally with a badge on the cover marking it as streamed.
+
+That turned out to be **one instance of a much more general problem**, so the design targets the
+general case and treats cloud gaming as an application of it. Everything except cover badging is
+use-case agnostic; badging is an opt-in extra.
+
+Other cases the same machinery covers: local streaming (Moonlight/Sunshine, Steam Link),
+emulator entries sharing a profile, modded vs vanilla variants, alternate launch configurations
+(VR vs flat, different renderers or mod loaders), regional and multi-account entries, and simply
+copying an entry that took effort to configure.
+
+### Constraint
 
 The add-on creates library entries directly through the Playnite SDK. No folder-scanner
 workarounds, no generated `.exe` shims, no raw database edits.
@@ -66,8 +82,8 @@ three that would break a naive implementation:
 
 **MVP**
 
-- Right-click a game → `Duplicate game...`
-- Right-click a template game → `Create remote-play copies...`
+- Right-click a game → `Duplicate entry...`
+- Right-click a template game → `Create multiple copies...`
 - Single duplicate: prompt for the new name
 - Bulk: multi-line input, one non-empty line per new game
 - Explicit copy rules per field group (§7)
@@ -105,19 +121,19 @@ settings, and database writes, which is the whole surface needed.
 
 ```
 Right-click game
-└── Remote Play Duplicator
-    ├── Duplicate game...
-    └── Create remote-play copies...
+└── Duplicate Entry
+    ├── Duplicate entry...
+    └── Create multiple copies...
 ```
 
-`MenuSection = "Remote Play Duplicator"`. Nesting deeper uses `|` as the separator
-(`"Remote Play Duplicator|Advanced"`). **Do not prefix with `@`** — that's main-menu-only and
+`MenuSection = "Duplicate Entry"`. Nesting deeper uses `|` as the separator
+(`"Duplicate Entry|Advanced"`). **Do not prefix with `@`** — that's main-menu-only and
 renders as a literal character in a game context menu.
 
 Visibility:
 
-- `Create remote-play copies...` requires exactly one selected game (it needs a single template).
-- `Duplicate game...` may accept N selected games, duplicating each.
+- `Create multiple copies...` requires exactly one selected game (it needs a single template).
+- `Duplicate entry...` may accept N selected games, duplicating each.
 - `GetGameMenuItems` runs every time the menu opens — inspect the selection and return, nothing
   more. All work happens in the clicked action.
 
@@ -136,7 +152,7 @@ confirm — Playnite itself permits duplicate titles.
 window can be built in C# without XAML if keeping the XAML surface small is useful.
 
 ```
-Template: Better xCloud Remote Play
+Template: Better xCloud Remote Play          Badge: (none) v
 
 Game names:
 [Halo Infinite
@@ -151,7 +167,7 @@ Game names:
 [ ] Copy cover/background/icon
 [x] Reset playtime and last played
 [x] Clear provider GameId
-[x] Add tag: Remote Play
+[ ] Add tag: (optional)
 
 [Create] [Cancel]
 ```
@@ -175,7 +191,7 @@ Next: the created entries are selected — run Library > Download metadata...
 ## 6. Architecture
 
 ```
-RemotePlayDuplicatorPlugin     entrypoint, menu registration, settings, command dispatch
+LibraryEntryDuplicator     entrypoint, menu registration, settings, command dispatch
 GameCloneService               clone one/many, apply copy rules, reset identity, add to database
 CopyRules                      field-group booleans, presets, validation
 BulkNameParser                 parse/trim/dedupe lines, optional comments
@@ -339,7 +355,7 @@ which extension updates replace.
 ## 11. API usage
 
 ```powershell
-Toolbox.exe new GenericPlugin "Remote Play Duplicator" "C:\src\playnite_duplicate_addon\source"
+Toolbox.exe new GenericPlugin "Library Entry Duplicator" "C:\src\playnite_duplicate_addon\source"
 ```
 
 ### Menu
@@ -351,8 +367,8 @@ public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs 
 
     yield return new GameMenuItem
     {
-        Description = "Duplicate game...",
-        MenuSection = "Remote Play Duplicator",
+        Description = "Duplicate entry...",
+        MenuSection = "Library Entry Duplicator",
         Action = a => DuplicateGames(a.Games)
     };
 
@@ -360,8 +376,8 @@ public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs 
     {
         yield return new GameMenuItem
         {
-            Description = "Create remote-play copies...",
-            MenuSection = "Remote Play Duplicator",
+            Description = "Create multiple copies...",
+            MenuSection = "Library Entry Duplicator",
             Action = a => BulkCreate(a.Games.First())
         };
     }
@@ -416,7 +432,7 @@ collection — only the `Game` and `IEnumerable<Game>` overloads work.
 generated files and logs.
 
 ```csharp
-public class RemotePlayDuplicatorSettings
+public class DuplicatorSettings
 {
     public CopyRules SingleDuplicateDefaults { get; set; }
     public CopyRules BulkRemoteDefaults { get; set; }
@@ -432,18 +448,18 @@ public class RemotePlayDuplicatorSettings
 
 ```
 playnite_duplicate_addon/
-├── RemotePlayDuplicator.sln
-├── source/RemotePlayDuplicator/
-│   ├── RemotePlayDuplicator.csproj
+├── LibraryEntryDuplicator.sln
+├── source/LibraryEntryDuplicator/
+│   ├── LibraryEntryDuplicator.csproj
 │   ├── extension.yaml
-│   ├── RemotePlayDuplicatorPlugin.cs
+│   ├── LibraryEntryDuplicator.cs
 │   ├── Models/          CopyRules, CloneResult, BulkCreateRequest/Result, Settings
 │   ├── Services/        GameCloneService, BulkNameParser, ReferenceService,
 │   │                    MediaService, ValidationService
 │   ├── UI/              DuplicateGameDialog, BulkCreateDialog, SettingsView
 │   ├── Resources/icon.png
 │   └── Properties/AssemblyInfo.cs
-├── tests/RemotePlayDuplicator.Tests/
+├── tests/LibraryEntryDuplicator.Tests/
 ├── build/package.ps1
 ├── docs/
 ├── README.md · CHANGELOG.md · LICENSE · .gitignore
@@ -456,11 +472,11 @@ portable.
 ## 13. Extension manifest
 
 ```yaml
-Id: RemotePlayDuplicator_<guid>
-Name: Remote Play Duplicator
+Id: RemotePlayDuplicator_<guid>   # kept stable across the rename — see extension.yaml
+Name: Library Entry Duplicator
 Author: Daniel Gomes
 Version: 0.1.0
-Module: RemotePlayDuplicator.dll
+Module: LibraryEntryDuplicator.dll
 Type: GenericPlugin
 Icon: icon.png
 Links:
@@ -488,7 +504,7 @@ empty menu section renders for a selected game.
 
 ### Phase 1 — Single duplicate
 
-`Duplicate game...`, name prompt, clone with identity resets, copied play actions, database
+`Duplicate entry...`, name prompt, clone with identity resets, copied play actions, database
 add, result dialog.
 
 *Accepts when:* duplicating an xCloud template creates a working second entry with a different
@@ -504,7 +520,7 @@ clear media and title metadata; **and the media safety test in §15 passes.**
 
 ### Phase 3 — Bulk MVP
 
-`Create remote-play copies...`, bulk dialog, parse and validate, one game per valid row, global
+`Create multiple copies...`, bulk dialog, parse and validate, one game per valid row, global
 progress dialog, buffered add, summary, **Undo**, auto-select created entries.
 
 *Accepts when:* 50 pasted names create 50 entries with identical launch actions and unique

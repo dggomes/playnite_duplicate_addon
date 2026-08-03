@@ -8,23 +8,43 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
-## [Unreleased]
+## [0.2.0] — 2026-08-03
 
-Not yet verified inside Playnite — see the status note in the README.
+### Renamed: Remote Play Duplicator → **Library Entry Duplicator**
+
+The add-on was built to solve a cloud-gaming problem, but that turned out to be one instance of
+a much more general one: *one launch configuration, many library entries*. Emulator profiles,
+modded variants, alternate launch configs and multi-account entries all have the same shape. The
+name now reflects the tool rather than the use case that prompted it, and the README documents
+the cloud-gaming origin as the author's primary use.
+
+- Menu section is now `Duplicate Entry`; commands are `Duplicate entry...`,
+  `Create multiple copies...`, `Apply cover badges`
+- Assembly, namespace and project renamed to `LibraryEntryDuplicator`
+- **The extension `Id` and plugin `Guid` are deliberately unchanged.** They key the install
+  folder, update identity, and user-data directory — renaming them would make Playnite treat
+  this as a different extension and orphan existing installs. Updating in place works normally.
+- **Copy-rule change:** the bulk preset no longer adds a `Remote Play` tag, and no longer
+  presets a source or platform. A general-purpose duplicator shouldn't assume the use case.
+  Tagging, source and platform overrides are all still available — now opt-in.
+- Copy-rule presets renamed: `SingleDuplicateDefaults` → `ExactCopyDefaults`,
+  `BulkRemoteDefaults` → `DistinctEntryDefaults`. Saved settings reset to defaults once.
+- Cover badging is unchanged but framed as what it is: an **optional** extra for remote-play
+  entries, off unless you pick a platform.
 
 ### Added
 
-- **`Duplicate game...` now loops** — it keeps asking for names until you cancel, so several
+- **`Duplicate entry...` now loops** — it keeps asking for names until you cancel, so several
   copies from one template take a single trip through the menu. Copies given different names
   are treated as distinct games: it asks whether to badge them and clears the template's
   description and artwork so their own metadata can be downloaded.
 - **Automatic metadata download after creation** — drives the metadata extensions you already
   have installed via the SDK's `MetadataPlugin` / `OnDemandMetadataProvider` API. No API key
   and no second metadata client. Only empty fields are filled; tags are merged rather than
-  replaced, so the `Remote Play` tag survives.
+  replaced, so any tag you added survives.
 - **Automatic badging after metadata**, since badging needs a downloaded cover to composite
   onto. Both steps are toggleable in settings.
-- **Remote Play cover badges** (#3) — `Apply Remote Play cover badges` composites an Xbox or
+- **Optional cover badges** (#3) — `Apply cover badges` composites an Xbox or
   PlayStation badge onto a game's downloaded cover at the validated 810×1080 geometry, saves
   it as artwork owned by that game, and records what it did
   - Badge platform is chosen at creation time in the bulk dialog and carried through
@@ -34,8 +54,8 @@ Not yet verified inside Playnite — see the status note in the README.
     fit policy scales the badge instead
   - Per-game failures leave the existing cover untouched and don't abort the batch
   - Uses Playnite's own metadata providers — no second IGDB client or API key
-- `Duplicate game...` context-menu command, for one or several selected games
-- `Create remote-play copies...` — bulk dialog taking one game name per line, with per-run
+- `Duplicate entry...` context-menu command, for one or several selected games
+- `Create multiple copies...` — bulk dialog taking one game name per line, with per-run
   copy rules
 - `GameCloneService`: all clone field mapping in one place, with safe-by-default identity
   handling (fresh `Id`, `PluginId` cleared to detach from the source library plugin, play
@@ -45,7 +65,7 @@ Not yet verified inside Playnite — see the status note in the README.
 - Progress dialog, result summary, and **Undo** for bulk runs
 - Auto-selection of created entries in library view, ready for metadata download
 - Optional tag / source / platform assignment, reusing existing library objects
-- 119 unit tests covering the parser, copy-rule presets, clone field mapping, badge geometry,
+- 122 unit tests covering the parser, copy-rule presets, clone field mapping, badge geometry,
   alpha compositing, media ownership, idempotency, non-destructive failure, and metadata
   field resolution across multiple providers
 - `build/package.ps1` for Release + `.pext` packaging
@@ -55,4 +75,9 @@ Not yet verified inside Playnite — see the status note in the README.
   project's MIT licence
 - MIT license, `.gitignore`, contribution guide
 
-[Unreleased]: https://github.com/dggomes/playnite_duplicate_addon/commits/main
+## [0.1.0-preview] — 2026-08-03
+
+First installable build. Superseded by 0.2.0.
+
+[0.2.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.2.0
+[0.1.0-preview]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.1.0-preview

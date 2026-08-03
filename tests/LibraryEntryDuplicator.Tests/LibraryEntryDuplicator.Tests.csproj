@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      The plugin targets net462 because that's all Playnite loads, but the SDK's model types
+      run fine on modern .NET. Targeting net8.0 here means these tests run on macOS and Linux
+      too, instead of only on the Windows build box.
+    -->
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <LangVersion>latest</LangVersion>
+    <!-- NU1701: PlayniteSDK is a net462 package. We only touch its POCO models. -->
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="PlayniteSDK" Version="6.16.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Compile the units under test directly rather than referencing the net462 plugin
+      assembly, which would drag in WPF. Everything here is deliberately WPF-free.
+    -->
+    <Compile Include="../../source/LibraryEntryDuplicator/Models/CopyRules.cs" Link="Src/CopyRules.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Models/BulkCreateResult.cs" Link="Src/BulkCreateResult.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/BulkNameParser.cs" Link="Src/BulkNameParser.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/IMediaStore.cs" Link="Src/IMediaStore.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Models/RemotePlayPlatform.cs" Link="Src/RemotePlayPlatform.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/RawImage.cs" Link="Src/RawImage.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/AlphaCompositor.cs" Link="Src/AlphaCompositor.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/CoverBadgeGeometry.cs" Link="Src/CoverBadgeGeometry.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/CoverBadgeAbstractions.cs" Link="Src/CoverBadgeAbstractions.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/CoverBadgeService.cs" Link="Src/CoverBadgeService.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/MetadataAbstractions.cs" Link="Src/MetadataAbstractions.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/MetadataDownloadService.cs" Link="Src/MetadataDownloadService.cs" />
+    <Compile Include="../../source/LibraryEntryDuplicator/Services/GameCloneService.cs" Link="Src/GameCloneService.cs" />
+  </ItemGroup>
+
+</Project>

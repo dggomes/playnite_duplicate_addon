@@ -143,7 +143,7 @@ public virtual IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs a
 `GameMenuItemActionArgs` exposes `List<Game> Games` and `GameMenuItem SourceItem`.
 
 **Nesting uses `|`.** `MenuHelpers.GenerateMenuParents` splits `MenuSection` on `|`, so
-`"Remote Play Duplicator|Advanced"` produces a two-level submenu. `""` or `null` puts the item
+`"Duplicate Entry|Advanced"` produces a two-level submenu. `""` or `null` puts the item
 at the context-menu root.
 
 **A leading `@` is main-menu-only.** `MainMenu.cs` special-cases `MenuSection == "@"` and

@@ -2,7 +2,7 @@
 
 ## No affiliation
 
-**Remote Play Duplicator is an independent, unofficial, community project.**
+**Library Entry Duplicator is an independent, unofficial, community project.**
 
 It is not affiliated with, authorised by, endorsed by, sponsored by, or in any way officially
 connected to any of the following, nor to any of their subsidiaries or affiliates:
@@ -34,7 +34,7 @@ does not imply affiliation, sponsorship or endorsement.
 
 > **Read this before redistributing this project or publishing a fork.**
 
-`source/RemotePlayDuplicator/Resources/` contains two badge images used to mark cloud-gaming
+`source/LibraryEntryDuplicator/Resources/` contains two badge images used to mark cloud-gaming
 entries in a Playnite library:
 
 | File | Depicts |

@@ -32,12 +32,12 @@ behaviour are all Windows-side, and so is the `.pext`.
 Any platform, from the repo root:
 
 ```bash
-dotnet build source/RemotePlayDuplicator -c Release
-dotnet test tests/RemotePlayDuplicator.Tests
+dotnet build source/LibraryEntryDuplicator -c Release
+dotnet test tests/LibraryEntryDuplicator.Tests
 ```
 
-Release output lands in `source/RemotePlayDuplicator/bin/Release/` and contains exactly what
-Playnite wants — `RemotePlayDuplicator.dll`, `extension.yaml`, `icon.png`. `Playnite.SDK.dll`
+Release output lands in `source/LibraryEntryDuplicator/bin/Release/` and contains exactly what
+Playnite wants — `LibraryEntryDuplicator.dll`, `extension.yaml`, `icon.png`. `Playnite.SDK.dll`
 is deliberately *not* copied there (`ExcludeAssets="runtime"` in the csproj): Playnite already
 has the SDK loaded, and shipping a second copy invites version conflicts.
 
@@ -79,7 +79,7 @@ never the install directory — extension install and update **replace** the ins
 ## Testing
 
 ```bash
-dotnet test tests/RemotePlayDuplicator.Tests
+dotnet test tests/LibraryEntryDuplicator.Tests
 ```
 
 The unit-testable surface is the pure logic: `BulkNameParser`, `CopyRules`, and
@@ -108,10 +108,10 @@ in a separate portable Playnite install.
 ## Packaging
 
 ```powershell
-& "$env:LOCALAPPDATA\Playnite\Toolbox.exe" pack "C:\src\playnite_duplicate_addon\source\RemotePlayDuplicator\bin\Release" "C:\src\playnite_duplicate_addon\dist"
+& "$env:LOCALAPPDATA\Playnite\Toolbox.exe" pack "C:\src\playnite_duplicate_addon\source\LibraryEntryDuplicator\bin\Release" "C:\src\playnite_duplicate_addon\dist"
 ```
 
-Produces `RemotePlayDuplicator_x_y_z.pext`. Confirm the exact folder Toolbox expects after
+Produces `LibraryEntryDuplicator_x_y_z.pext`. Confirm the exact folder Toolbox expects after
 generating — it wants the directory containing `extension.yaml` and the built assembly.
 
 Release checklist:

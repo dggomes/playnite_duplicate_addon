@@ -64,7 +64,7 @@ NVIDIA, Valve, or any other platform — see [`NOTICE.md`](NOTICE.md).
 Two rules follow from that:
 
 - **Don't contribute artwork you don't have the right to redistribute.** The badge images
-  already in `source/RemotePlayDuplicator/Resources/` carry third-party trademarks and are
+  already in `source/LibraryEntryDuplicator/Resources/` carry third-party trademarks and are
   documented as such. Don't add more branded assets. If you want a badge for another platform,
   add the plumbing (`RemotePlayPlatform`, `BadgeAssetProvider.FileNameFor`) and let users
   supply their own image via the settings path override.
@@ -73,7 +73,7 @@ Two rules follow from that:
   official, approved, or affiliated.
 
 If you add or change a bundled asset, update `NOTICE.md` and
-`source/RemotePlayDuplicator/Resources/README.md` in the same PR.
+`source/LibraryEntryDuplicator/Resources/README.md` in the same PR.
 
 ## License
 
