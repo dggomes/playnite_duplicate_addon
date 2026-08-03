@@ -161,10 +161,11 @@ namespace LibraryEntryDuplicator
             var request = BulkCreateWindow.Show(
                 PlayniteApi.Dialogs,
                 template.Name,
-                rules,
+                settings.Settings.DistinctEntryDefaults ?? CopyRules.DistinctEntryDefaults(),
                 DefaultFinishMode(),
                 windowTitle: "Duplicate entry",
-                prefillName: template.Name + " (Copy)");
+                prefillName: template.Name + " (Copy)",
+                defaultTag: settings.Settings.RemotePlayTag);
 
             if (request == null || request.Entries.Count == 0)
             {
@@ -186,10 +187,9 @@ namespace LibraryEntryDuplicator
                 }
             }
 
-            var adapted = AdaptRulesForDuplicateRun(
-                request.Rules,
-                request.Entries.Select(e => e.Name).ToList(),
-                template);
+            // No post-hoc adjustment: the dialog defaults to launch settings only and shows
+            // exactly what will be copied, so whatever it returns is what the user asked for.
+            var adapted = request.Rules;
 
             var work = request.Entries
                 .Select(entry => new KeyValuePair<Game, DuplicateEntry>(template, entry))
@@ -240,45 +240,6 @@ namespace LibraryEntryDuplicator
                 System.Windows.MessageBoxImage.Warning) == System.Windows.MessageBoxResult.Yes;
         }
 
-        /// <summary>
-        /// Adjusts the single-duplicate rules for what the user is actually doing.
-        /// </summary>
-        /// <remarks>
-        /// The single-duplicate defaults copy artwork and title metadata, which is right for
-        /// "make me another copy of this game" — but wrong the moment the copies are given
-        /// different names, which is the whole point of the loop. Left alone, an inherited
-        /// description and cover would make the metadata step find nothing to fill, and with
-        /// no platform recorded the badge step would never run either. So: ask for the badge
-        /// platform, and clear the fields the metadata step is about to supply.
-        /// </remarks>
-        private CopyRules AdaptRulesForDuplicateRun(CopyRules rules, List<string> names, Game template)
-        {
-            var renamed = names.Any(n => !string.Equals(n, template.Name, StringComparison.OrdinalIgnoreCase));
-            if (!renamed)
-            {
-                // Same name means a straight copy: inherit everything, as the dialog shows.
-                return rules;
-            }
-
-            // Renaming makes these different games, so they take the distinct-entry shape —
-            // launch settings only, everything title-specific left for the metadata download
-            // to fill in per entry. Anything the user explicitly ticked on in the dialog is
-            // respected; this only turns things off.
-            var distinct = CopyRules.DistinctEntryDefaults();
-            var adapted = rules.Clone();
-
-            adapted.CopyScripts &= distinct.CopyScripts;
-            adapted.CopyLinks &= distinct.CopyLinks;
-            adapted.CopyOrganization &= distinct.CopyOrganization;
-            adapted.CopySortingName &= distinct.CopySortingName;
-            adapted.CopyDescription &= distinct.CopyDescription;
-            adapted.CopyTitleProperties &= distinct.CopyTitleProperties;
-            adapted.CopyReleaseInfo &= distinct.CopyReleaseInfo;
-            adapted.CopyNotes &= distinct.CopyNotes;
-            adapted.Media = MediaMode.Clear;
-
-            return adapted;
-        }
 
         /// <summary>
         /// Asks which Remote Play badge the new entries should get, if any.
@@ -367,8 +328,7 @@ namespace LibraryEntryDuplicator
             RemotePlayPlatform platform,
             bool wantMetadata,
             bool wantBadges,
-            string progressTitle,
-            Dictionary<Guid, string> searchNames = null)
+            string progressTitle)
         {
             var summary = new PostCreationSummary();
             if (ids == null || ids.Count == 0 || (!wantMetadata && !wantBadges))
@@ -406,9 +366,7 @@ namespace LibraryEntryDuplicator
                             }
 
                             args.Text = $"Downloading metadata for {game.Name}...";
-                            string searchName = null;
-                            searchNames?.TryGetValue(id, out searchName);
-                            var outcome = metadataService.Download(game, args.CancelToken, searchName);
+                            var outcome = metadataService.Download(game, args.CancelToken);
                             summary.Metadata.Add(outcome);
                             logger.Info(
                                 $"Metadata for \"{game.Name}\": {outcome.Status}" +
@@ -529,9 +487,6 @@ namespace LibraryEntryDuplicator
                 new Choice("Pick each match", FinishMode.PickMatches,
                     "Open Playnite's game editor for each entry, where Download Metadata lets " +
                     "you search and choose from a list of results."),
-                new Choice("Correct each title", FinishMode.CorrectTitles,
-                    "Give the exact official title to search for. Fixes an ambiguous name " +
-                    "landing on the wrong game. The entry keeps its own name."),
                 new Choice("Use entry names", FinishMode.Automatic,
                     "Match automatically on each entry's own name.")
             };
@@ -581,31 +536,9 @@ namespace LibraryEntryDuplicator
         /// </remarks>
         private PostCreationSummary Finish(List<Game> games, FinishMode mode, RemotePlayPlatform platform)
         {
-            var targets = games;
-            var searchNames = new Dictionary<Guid, string>();
-
-            if (mode == FinishMode.CorrectTitles)
-            {
-                for (var i = 0; i < games.Count; i++)
-                {
-                    var typed = TextInputWindow.Show(
-                        PlayniteApi.Dialogs,
-                        $"Title {i + 1} of {games.Count}",
-                        $"Official title to search for.\n\nThe entry stays named \"{games[i].Name}\".",
-                        games[i].Name);
-
-                    if (typed != null)
-                    {
-                        searchNames[games[i].Id] = typed;
-                    }
-                }
-
-                targets = games.Where(g => searchNames.ContainsKey(g.Id)).ToList();
-            }
-            else if (mode == FinishMode.PickMatches)
-            {
-                targets = OpenEditorForEach(games);
-            }
+            var targets = mode == FinishMode.PickMatches
+                ? OpenEditorForEach(games)
+                : games;
 
             if (targets.Count == 0)
             {
@@ -620,10 +553,9 @@ namespace LibraryEntryDuplicator
                 platform,
                 // The editor path has just done the metadata by hand; re-running it would only
                 // fill gaps the user chose to leave.
-                wantMetadata: mode == FinishMode.Automatic || mode == FinishMode.CorrectTitles,
+                wantMetadata: mode == FinishMode.Automatic,
                 wantBadges: platform != RemotePlayPlatform.None || anyRecorded,
-                progressTitle: $"Finishing {targets.Count} entr{(targets.Count == 1 ? "y" : "ies")}...",
-                searchNames: searchNames);
+                progressTitle: $"Finishing {targets.Count} entr{(targets.Count == 1 ? "y" : "ies")}...");
         }
 
         /// <summary>
@@ -1044,33 +976,22 @@ namespace LibraryEntryDuplicator
         /// </remarks>
         private CopyRules RulesFor(CopyRules rules, DuplicateEntry entry)
         {
-            if (entry.Platform == RemotePlayPlatform.None)
+            // The shared tag comes from the dialog, which is prefilled from settings — so
+            // clearing that box really does mean no tag, rather than having one reinstated
+            // here. All that's left is the optional per-service one.
+            if (entry.Platform == RemotePlayPlatform.None || !settings.Settings.TagWithPlatformName)
             {
                 return rules;
             }
 
-            var tags = new List<string>();
-            if (!string.IsNullOrWhiteSpace(settings.Settings.RemotePlayTag))
-            {
-                tags.Add(settings.Settings.RemotePlayTag.Trim());
-            }
-
-            if (settings.Settings.TagWithPlatformName)
-            {
-                tags.Add($"{RemotePlayPlatforms.DisplayName(entry.Platform)} Remote Play");
-            }
-
-            if (tags.Count == 0)
+            var platformTag = $"{RemotePlayPlatforms.DisplayName(entry.Platform)} Remote Play";
+            if (rules.AddTags.Contains(platformTag, StringComparer.OrdinalIgnoreCase))
             {
                 return rules;
             }
 
             var entryRules = rules.Clone();
-            foreach (var tag in tags.Where(t => !entryRules.AddTags.Contains(t, StringComparer.OrdinalIgnoreCase)))
-            {
-                entryRules.AddTags.Add(tag);
-            }
-
+            entryRules.AddTags.Add(platformTag);
             return entryRules;
         }
 

@@ -36,11 +36,12 @@ namespace LibraryEntryDuplicator.Models
         public FinishMode DefaultFinishMode { get; set; } = FinishMode.PickMatches;
 
         /// <summary>
-        /// Tag automatically added to entries that carry a Remote Play badge. Blank disables it.
+        /// Tag prefilled into the create dialog, and so added to every entry a run creates.
+        /// Blank means no tag.
         /// </summary>
         /// <remarks>
-        /// Applied only to entries with a platform selected, so a general-purpose duplicate run
-        /// never picks up a cloud-gaming tag it has no business having.
+        /// Prefilled rather than forced: it's visible in the dialog before anything is created,
+        /// and clearing the box there really does mean no tag.
         /// </remarks>
         public string RemotePlayTag { get; set; } = "Remote Play";
 

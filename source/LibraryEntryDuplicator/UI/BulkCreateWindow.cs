@@ -48,7 +48,8 @@ namespace LibraryEntryDuplicator.UI
             CopyRules defaults,
             FinishMode defaultFinish,
             string windowTitle = "Create multiple copies",
-            string prefillName = null)
+            string prefillName = null,
+            string defaultTag = null)
         {
             var rules = defaults.Clone();
 
@@ -218,11 +219,10 @@ namespace LibraryEntryDuplicator.UI
             mediaCombo.Items.Add("Copy the icon only");
             mediaCombo.SelectedIndex = MediaModeToIndex(rules.Media);
 
-            var tagBox = new TextBox { Text = rules.AddTag ?? string.Empty };
+            var tagBox = new TextBox { Text = rules.AddTag ?? defaultTag ?? string.Empty };
 
             var finishCombo = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
             finishCombo.Items.Add("Pick each match \u2014 open Playnite's editor to choose from search results");
-            finishCombo.Items.Add("Correct each title \u2014 type the exact title to search for");
             finishCombo.Items.Add("Match automatically on the names above");
             finishCombo.Items.Add("Don't download metadata");
             finishCombo.SelectedIndex = (int)defaultFinish;
@@ -237,8 +237,16 @@ namespace LibraryEntryDuplicator.UI
             var releaseCheck = Check("Copy age rating, release date and scores", rules.CopyReleaseInfo);
             var notesCheck = Check("Copy notes and manual", rules.CopyNotes);
 
+            // Order matters: what happens next, then the two things most often adjusted, and
+            // only then the copy rules — which are correct by default and rarely touched.
             var options = new StackPanel();
-            options.Children.Add(Header("Copy from template — defaults to launch settings only; " +
+            options.Children.Add(Header("After creating"));
+            options.Children.Add(finishCombo);
+            options.Children.Add(Header("Artwork"));
+            options.Children.Add(mediaCombo);
+            options.Children.Add(Header("Add tag to every entry (blank for none)"));
+            options.Children.Add(tagBox);
+            options.Children.Add(Header("Copy from template — launch settings only by default; " +
                                         "everything else is filled in per entry by the metadata download"));
             options.Children.Add(actionsCheck);
             options.Children.Add(contextCheck);
@@ -249,12 +257,6 @@ namespace LibraryEntryDuplicator.UI
             options.Children.Add(titleCheck);
             options.Children.Add(releaseCheck);
             options.Children.Add(notesCheck);
-            options.Children.Add(Header("Artwork"));
-            options.Children.Add(mediaCombo);
-            options.Children.Add(Header("Add tag to every entry (blank for none)"));
-            options.Children.Add(tagBox);
-            options.Children.Add(Header("After creating"));
-            options.Children.Add(finishCombo);
 
             // --------------------------------------------------------------------- buttons
 

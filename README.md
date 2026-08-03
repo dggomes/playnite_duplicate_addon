@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.9.0 preview.** Builds clean with 146 passing unit tests. Being actively tested
+> **Status: v0.10.0 preview.** Builds clean with 146 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -68,13 +68,13 @@ trip through the menu.
 
 Every copy keeps the original's launch action but gets a fresh identity and no play history.
 
-**What you name them decides how much they inherit:**
+By default copies inherit **only the launch settings** — the launch action and install
+directory/state. Everything else describes the template's own title, so it's left for the
+metadata download to fill in per entry. Tick anything back on in the dialog that you do want
+carried over; what the dialog shows is exactly what gets copied.
 
-- **Keep the prefilled `(Copy)` name** — a straight duplicate that inherits everything
-- **Rename the rows** — they're treated as distinct games, so only the launch settings carry
-  over and everything title-specific is left for the metadata download to fill in per entry
-
-Each row also has its own badge selector, so one batch can mix services freely.
+Each row also has its own badge selector, so one batch can mix services freely, and entries are
+tagged `Remote Play` by default (clear the tag box for none).
 
 ### Building a cloud-gaming library
 
@@ -83,8 +83,9 @@ Each row also has its own badge selector, so one batch can mix services freely.
 3. Fill in a row per game: a name, and optionally a **badge** (Xbox, PlayStation, GeForce NOW,
    Amazon Luna, or none). Typing in the last row adds another, or use `Paste list...` to fill
    rows from a pasted block. `Set all badges to first` applies row one's choice to everything.
-4. Review the copy rules if you want — renamed rows already default to launch settings only.
-5. Choose how metadata should be matched under **After creating**.
+4. Choose how metadata should be matched under **After creating**.
+5. Review the artwork, tag and copy rules if you want — the defaults are launch settings only,
+   cleared artwork, and a `Remote Play` tag.
 6. **Create.**
 
 **Back up your Playnite profile before your first large run** — `Settings > Backup`.

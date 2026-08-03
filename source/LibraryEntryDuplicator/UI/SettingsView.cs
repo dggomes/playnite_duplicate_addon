@@ -89,7 +89,7 @@ namespace LibraryEntryDuplicator.UI
             note.Margin = new Thickness(20, 4, 0, 0);
             panel.Children.Add(note);
 
-            var tagLabel = Theme.Subtle("Tag added to badged entries (blank for none)");
+            var tagLabel = Theme.Subtle("Tag prefilled into the create dialog (blank for none)");
             tagLabel.Margin = new Thickness(0, 14, 0, 0);
             panel.Children.Add(tagLabel);
             panel.Children.Add(tagBox);

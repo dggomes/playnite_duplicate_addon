@@ -16,13 +16,10 @@ namespace LibraryEntryDuplicator.Models
         /// </summary>
         PickMatches = 0,
 
-        /// <summary>Ask for the exact title to search for, then match automatically.</summary>
-        CorrectTitles = 1,
-
         /// <summary>Match on the entry's own name, unattended.</summary>
-        Automatic = 2,
+        Automatic = 1,
 
         /// <summary>Don't download metadata at all.</summary>
-        Skip = 3
+        Skip = 2
     }
 }
