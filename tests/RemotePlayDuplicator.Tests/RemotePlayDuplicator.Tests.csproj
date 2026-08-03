@@ -29,6 +29,12 @@
     <Compile Include="../../source/RemotePlayDuplicator/Models/BulkCreateResult.cs" Link="Src/BulkCreateResult.cs" />
     <Compile Include="../../source/RemotePlayDuplicator/Services/BulkNameParser.cs" Link="Src/BulkNameParser.cs" />
     <Compile Include="../../source/RemotePlayDuplicator/Services/IMediaStore.cs" Link="Src/IMediaStore.cs" />
+    <Compile Include="../../source/RemotePlayDuplicator/Models/RemotePlayPlatform.cs" Link="Src/RemotePlayPlatform.cs" />
+    <Compile Include="../../source/RemotePlayDuplicator/Services/RawImage.cs" Link="Src/RawImage.cs" />
+    <Compile Include="../../source/RemotePlayDuplicator/Services/AlphaCompositor.cs" Link="Src/AlphaCompositor.cs" />
+    <Compile Include="../../source/RemotePlayDuplicator/Services/CoverBadgeGeometry.cs" Link="Src/CoverBadgeGeometry.cs" />
+    <Compile Include="../../source/RemotePlayDuplicator/Services/CoverBadgeAbstractions.cs" Link="Src/CoverBadgeAbstractions.cs" />
+    <Compile Include="../../source/RemotePlayDuplicator/Services/CoverBadgeService.cs" Link="Src/CoverBadgeService.cs" />
     <Compile Include="../../source/RemotePlayDuplicator/Services/GameCloneService.cs" Link="Src/GameCloneService.cs" />
   </ItemGroup>
 

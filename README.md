@@ -74,6 +74,8 @@ action the template has, so it works equally for:
 - Progress dialog and result summary for bulk runs, with **Undo**
 - Created entries are auto-selected in the library view, ready for metadata download
 - Optional auto-tagging and source/platform overrides, reusing existing library objects
+- **Remote Play cover badges** — composite an Xbox or PlayStation badge onto downloaded
+  covers, idempotently and without ever touching the template's artwork
 
 **Later**
 
@@ -129,9 +131,33 @@ history.
 3. Paste one game name per line.
 4. Review the copy rules. The bulk defaults deliberately **clear artwork and title-specific
    metadata**, so each new entry can receive its own from a metadata provider.
-5. Click **Create**.
-6. The created entries are selected for you — run `Library > Download metadata...` to fill
+5. Pick a **Remote Play badge** platform if you want one (see below).
+6. Click **Create**.
+7. The created entries are selected for you — run `Library > Download metadata...` to fill
    them in.
+
+### Apply Remote Play cover badges
+
+Once your entries have covers, select them and choose
+`Remote Play Duplicator > Apply Remote Play cover badges`. Each cover gets the platform badge
+composited into its bottom-right corner and saved as artwork owned by that entry.
+
+The badge platform is remembered from the bulk dialog. If you badge games the add-on didn't
+create, it asks which badge to use.
+
+A few deliberate behaviours:
+
+- **It won't double-badge.** Running it twice is a no-op. The unbadged original is kept in the
+  plugin's user-data folder, so `Advanced > Regenerate Remote Play cover badges` always
+  composites from the clean original rather than stacking a second badge.
+- **It won't guess at unfamiliar covers.** Badge geometry is defined against an 810×1080
+  canvas. Other sizes are skipped and reported, unless you switch the fit policy to
+  *proportional* in settings, which scales the badge by the cover's width.
+- **Failures are per-game and non-destructive.** A game whose cover can't be processed keeps
+  the cover it had; the run continues and reports what was skipped and why.
+
+Badge artwork ships with the add-on. You can point at your own PNGs in settings — the shipped
+ones are 261×282 with transparency.
 
 **Back up your Playnite profile before your first large bulk run.** `Playnite > Settings >
 Backup`.

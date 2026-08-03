@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Windows.Controls;
 using Playnite.SDK;
@@ -24,6 +26,8 @@ namespace RemotePlayDuplicator
 
         private readonly SettingsViewModel settings;
         private readonly GameCloneService cloneService;
+        private readonly IBadgeLedger badgeLedger;
+        private readonly CoverBadgeService badgeService;
 
         public override Guid Id { get; } = Guid.Parse("8133c73f-d33b-4dab-9fb3-c72d520f9856");
 
@@ -35,6 +39,17 @@ namespace RemotePlayDuplicator
             cloneService = new GameCloneService(
                 new PlayniteMediaStore(api.Database, logger),
                 new ReferenceService(api.Database));
+
+            var userData = GetPluginUserDataPath();
+            badgeLedger = new BadgeLedger(Path.Combine(userData, "badge-ledger.json"), logger);
+            badgeService = new CoverBadgeService(
+                new SystemDrawingImageCodec(),
+                new PlayniteCoverMediaGateway(api, logger),
+                badgeLedger,
+                new BadgeAssetProvider(
+                    Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? userData, "Resources"),
+                    settings.Settings.GetBadgeOverride),
+                Path.Combine(userData, "original-covers"));
         }
 
         public override ISettings GetSettings(bool firstRunSettings)
@@ -77,6 +92,20 @@ namespace RemotePlayDuplicator
                     Action = a => SafeRun(() => BulkCreate(a.Games[0]))
                 };
             }
+
+            yield return new GameMenuItem
+            {
+                Description = "Apply Remote Play cover badges",
+                MenuSection = MenuSection,
+                Action = a => SafeRun(() => ApplyBadges(a.Games, regenerate: false))
+            };
+
+            yield return new GameMenuItem
+            {
+                Description = "Regenerate Remote Play cover badges",
+                MenuSection = MenuSection + "|Advanced",
+                Action = a => SafeRun(() => ApplyBadges(a.Games, regenerate: true))
+            };
         }
 
         // ---------------------------------------------------------------- single duplicate
@@ -246,6 +275,195 @@ namespace RemotePlayDuplicator
                 System.Windows.MessageBoxImage.Warning) == System.Windows.MessageBoxResult.Yes;
         }
 
+        // ------------------------------------------------------------------- cover badges
+
+        /// <summary>
+        /// Composites Remote Play badges onto the selected games' covers.
+        /// </summary>
+        /// <remarks>
+        /// A separate, deliberate action rather than something chained onto creation. No public
+        /// SDK API triggers a metadata download, so there is no supported moment to hook —
+        /// the user runs Playnite's own download, then invokes this once covers exist.
+        /// </remarks>
+        private void ApplyBadges(List<Game> games, bool regenerate)
+        {
+            if (games == null || games.Count == 0)
+            {
+                return;
+            }
+
+            // Games created before a platform was chosen, or games that were never created by
+            // this add-on at all, have nothing recorded. Ask once and apply to all of them.
+            var unrecorded = games
+                .Where(g => (badgeLedger.Get(g.Id)?.Platform ?? RemotePlayPlatform.None) == RemotePlayPlatform.None)
+                .ToList();
+
+            var fallback = RemotePlayPlatform.None;
+            if (unrecorded.Count > 0)
+            {
+                if (!TryPromptForPlatform(unrecorded.Count, games.Count, out fallback))
+                {
+                    return;
+                }
+            }
+
+            badgeService.FitPolicy = settings.Settings.BadgeFitPolicy;
+
+            var outcomes = new List<BadgeOutcome>();
+            var progress = PlayniteApi.Dialogs.ActivateGlobalProgress(
+                args =>
+                {
+                    args.ProgressMaxValue = games.Count;
+                    for (var i = 0; i < games.Count; i++)
+                    {
+                        if (args.CancelToken.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
+                        var game = games[i];
+                        args.Text = $"Badging {game.Name}... ({i + 1}/{games.Count})";
+
+                        try
+                        {
+                            outcomes.Add(badgeService.Apply(game, fallback, regenerate));
+                        }
+                        catch (Exception ex)
+                        {
+                            // Per-game failures must never abort the batch.
+                            logger.Error(ex, $"Badging \"{game.Name}\" failed.");
+                            outcomes.Add(new BadgeOutcome
+                            {
+                                GameId = game.Id,
+                                GameName = game.Name,
+                                Status = BadgeStatus.Failed,
+                                Detail = ex.Message
+                            });
+                        }
+
+                        args.CurrentProgressValue = i + 1;
+                    }
+                },
+                new GlobalProgressOptions($"Applying Remote Play badges to {games.Count} game(s)...", true)
+                {
+                    IsIndeterminate = false
+                });
+
+            if (progress.Error != null)
+            {
+                logger.Error(progress.Error, "Badge run failed.");
+                PlayniteApi.Dialogs.ShowErrorMessage(
+                    "Applying badges failed:\n\n" + progress.Error.Message, DialogCaption);
+                return;
+            }
+
+            ReportBadgeOutcomes(outcomes);
+        }
+
+        private bool TryPromptForPlatform(int unrecordedCount, int totalCount, out RemotePlayPlatform platform)
+        {
+            platform = RemotePlayPlatform.None;
+
+            var xbox = new MessageBoxOption("Xbox", true, false);
+            var playstation = new MessageBoxOption("PlayStation", false, false);
+            var cancel = new MessageBoxOption("Cancel", false, true);
+
+            var subject = unrecordedCount == totalCount
+                ? $"{totalCount} selected game(s) have"
+                : $"{unrecordedCount} of {totalCount} selected game(s) have";
+
+            var choice = PlayniteApi.Dialogs.ShowMessage(
+                $"{subject} no Remote Play platform recorded.\n\nWhich badge should they get?",
+                DialogCaption,
+                System.Windows.MessageBoxImage.Question,
+                new List<MessageBoxOption> { xbox, playstation, cancel });
+
+            if (choice == xbox)
+            {
+                platform = RemotePlayPlatform.Xbox;
+                return true;
+            }
+
+            if (choice == playstation)
+            {
+                platform = RemotePlayPlatform.PlayStation;
+                return true;
+            }
+
+            return false;
+        }
+
+        private void ReportBadgeOutcomes(List<BadgeOutcome> outcomes)
+        {
+            if (outcomes.Count == 0)
+            {
+                return;
+            }
+
+            var badged = outcomes.Count(o => o.Status == BadgeStatus.Badged);
+            var failed = outcomes.Where(o => o.Status == BadgeStatus.Failed).ToList();
+            var skipped = outcomes.Where(o => o.Status != BadgeStatus.Badged && o.Status != BadgeStatus.Failed).ToList();
+
+            logger.Info($"Badging: {badged} applied, {skipped.Count} skipped, {failed.Count} failed.");
+
+            var message = new StringBuilder();
+            message.AppendLine($"Applied badges to {badged} of {outcomes.Count} game(s).");
+
+            if (skipped.Count > 0)
+            {
+                message.AppendLine();
+                message.AppendLine($"Skipped {skipped.Count}:");
+                foreach (var group in skipped.GroupBy(o => o.Status))
+                {
+                    message.AppendLine($"  {DescribeSkip(group.Key)}: {group.Count()}");
+                    foreach (var item in group.Take(3))
+                    {
+                        message.AppendLine($"    {item.GameName} — {item.Detail}");
+                    }
+
+                    if (group.Count() > 3)
+                    {
+                        message.AppendLine($"    ...and {group.Count() - 3} more");
+                    }
+                }
+            }
+
+            if (failed.Count > 0)
+            {
+                message.AppendLine();
+                message.AppendLine($"Failed {failed.Count} (covers left untouched):");
+                foreach (var item in failed.Take(5))
+                {
+                    message.AppendLine($"  {item.GameName} — {item.Detail}");
+                }
+
+                if (failed.Count > 5)
+                {
+                    message.AppendLine($"  ...and {failed.Count - 5} more (see playnite.log)");
+                }
+            }
+
+            if (badged == 0 && failed.Count > 0)
+            {
+                PlayniteApi.Dialogs.ShowErrorMessage(message.ToString(), DialogCaption);
+                return;
+            }
+
+            PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
+        }
+
+        private static string DescribeSkip(BadgeStatus status)
+        {
+            switch (status)
+            {
+                case BadgeStatus.SkippedNoPlatform: return "no platform recorded";
+                case BadgeStatus.SkippedNoCover: return "no local cover yet";
+                case BadgeStatus.SkippedAlreadyBadged: return "already badged";
+                case BadgeStatus.SkippedIneligibleCover: return "cover not the expected size";
+                default: return status.ToString();
+            }
+        }
+
         // ------------------------------------------------------------------------- engine
 
         /// <summary>
@@ -282,6 +500,13 @@ namespace RemotePlayDuplicator
                         PlayniteApi.Database.Games.Add(clone);
                         result.CreatedIds.Add(clone.Id);
                         result.CreatedNames.Add(clone.Name);
+
+                        // Remember the platform now; the badge can only be applied later,
+                        // once a metadata download has given the entry a cover.
+                        if (rules.RemotePlayPlatform != RemotePlayPlatform.None)
+                        {
+                            badgeLedger.SetPlatform(clone.Id, rules.RemotePlayPlatform);
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -393,6 +618,9 @@ namespace RemotePlayDuplicator
                         {
                             removed++;
                         }
+
+                        // Don't leave orphaned badge state behind for a game that's gone.
+                        badgeLedger.Remove(id);
                     }
                 }
             }

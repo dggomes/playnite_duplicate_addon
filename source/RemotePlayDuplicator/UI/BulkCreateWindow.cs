@@ -65,6 +65,12 @@ namespace RemotePlayDuplicator.UI
 
             var tagBox = new TextBox { Text = rules.AddTag ?? string.Empty };
 
+            var platformCombo = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
+            platformCombo.Items.Add("None");
+            platformCombo.Items.Add("Xbox");
+            platformCombo.Items.Add("PlayStation");
+            platformCombo.SelectedIndex = (int)rules.RemotePlayPlatform;
+
             var actionsCheck = Check("Copy launch actions", rules.CopyLaunchActions);
             var contextCheck = Check("Copy install directory and install state", rules.CopyLaunchContext);
             var scriptsCheck = Check("Copy scripts", rules.CopyScripts);
@@ -90,6 +96,10 @@ namespace RemotePlayDuplicator.UI
             options.Children.Add(mediaCombo);
             options.Children.Add(Header("Add tag to every entry (blank for none)"));
             options.Children.Add(tagBox);
+            options.Children.Add(Header(
+                "Remote Play badge — applied later, after you download metadata, via " +
+                "\"Apply Remote Play cover badges\""));
+            options.Children.Add(platformCombo);
 
             var createButton = new Button
             {
@@ -164,6 +174,7 @@ namespace RemotePlayDuplicator.UI
                 rules.CopyNotes = notesCheck.IsChecked == true;
                 rules.Media = IndexToMediaMode(mediaCombo.SelectedIndex);
                 rules.AddTag = tagBox.Text;
+                rules.RemotePlayPlatform = IndexToPlatform(platformCombo.SelectedIndex);
 
                 result = new BulkCreateRequest { RawNames = namesBox.Text, Rules = rules };
                 window.Close();
@@ -201,6 +212,16 @@ namespace RemotePlayDuplicator.UI
         {
             Grid.SetRow(element, row);
             return element;
+        }
+
+        private static RemotePlayPlatform IndexToPlatform(int index)
+        {
+            switch (index)
+            {
+                case 1: return RemotePlayPlatform.Xbox;
+                case 2: return RemotePlayPlatform.PlayStation;
+                default: return RemotePlayPlatform.None;
+            }
         }
 
         private static int MediaModeToIndex(MediaMode mode)

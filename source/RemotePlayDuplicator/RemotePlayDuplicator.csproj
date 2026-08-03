@@ -35,6 +35,8 @@
   <ItemGroup>
     <None Update="extension.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Update="icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Badge assets ship with the extension so cover badging works out of the box. -->
+    <None Update="Resources\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

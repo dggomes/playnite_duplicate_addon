@@ -146,6 +146,37 @@ curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 8.0 --inst
 export PATH="$HOME/.dotnet:$PATH"
 ```
 
+## Cover badging
+
+The image pipeline is split so that almost all of it is testable off-Windows:
+
+| Piece | Platform | Tested |
+|---|---|---|
+| `CoverBadgeGeometry` — placement maths | any | ✅ unit |
+| `AlphaCompositor` — source-over blend on BGRA buffers | any | ✅ unit |
+| `CoverBadgeService` — ordering, idempotency, rollback | any | ✅ unit, with fakes |
+| `SystemDrawingImageCodec` — decode/encode/resample | Windows | ❌ manual |
+
+Only the codec touches GDI+. Everything above it works on plain `RawImage` byte buffers.
+
+`AlphaCompositor` was cross-validated against **Pillow** — the library the issue's original
+proof-of-concept used. Compositing the real 261×282 Xbox badge onto an 810×1080 gradient and
+comparing all 3,499,200 bytes against `Image.alpha_composite` gives a **byte-for-byte identical
+result**, max delta 0. If you change the blend maths, re-run that check rather than trusting
+the unit tests alone:
+
+```python
+cover.alpha_composite(badge, (518, 768))   # the reference this must match
+```
+
+Two invariants worth preserving if you touch `CoverBadgeService`:
+
+- **Nothing about the game is mutated until the derived JPEG is written and added to the
+  database.** Any earlier failure must leave the existing cover exactly as it was.
+- **The pristine original is preserved before the cover is replaced.** Playnite deletes the
+  previously referenced file the instant `CoverImage` changes, and regeneration must composite
+  from the clean original or it stacks a second badge.
+
 ## Project layout notes
 
 `GameCloneService` holds **all** clone field mapping, in one place. That's deliberate on two

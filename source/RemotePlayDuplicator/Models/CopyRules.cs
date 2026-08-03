@@ -76,6 +76,13 @@ namespace RemotePlayDuplicator.Models
         public string OverridePlatform { get; set; }
 
         /// <summary>
+        /// Which Remote Play badge created entries should eventually carry. Recorded at
+        /// creation time and read back later by cover badging, once metadata has supplied a
+        /// cover to composite onto.
+        /// </summary>
+        public RemotePlayPlatform RemotePlayPlatform { get; set; }
+
+        /// <summary>
         /// Defaults for duplicating a single game: an exact copy apart from identity and
         /// play history. The user usually wants a variant of the same game.
         /// </summary>

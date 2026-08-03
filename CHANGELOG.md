@@ -14,6 +14,16 @@ Not yet verified inside Playnite — see the status note in the README.
 
 ### Added
 
+- **Remote Play cover badges** (#3) — `Apply Remote Play cover badges` composites an Xbox or
+  PlayStation badge onto a game's downloaded cover at the validated 810×1080 geometry, saves
+  it as artwork owned by that game, and records what it did
+  - Badge platform is chosen at creation time in the bulk dialog and carried through
+  - Idempotent: re-running is a no-op, and the pristine unbadged cover is preserved so
+    `Regenerate` can never stack a second badge
+  - Covers that aren't 810×1080 are skipped and reported by default; an opt-in proportional
+    fit policy scales the badge instead
+  - Per-game failures leave the existing cover untouched and don't abort the batch
+  - Uses Playnite's own metadata providers — no second IGDB client or API key
 - `Duplicate game...` context-menu command, for one or several selected games
 - `Create remote-play copies...` — bulk dialog taking one game name per line, with per-run
   copy rules
@@ -25,7 +35,8 @@ Not yet verified inside Playnite — see the status note in the README.
 - Progress dialog, result summary, and **Undo** for bulk runs
 - Auto-selection of created entries in library view, ready for metadata download
 - Optional tag / source / platform assignment, reusing existing library objects
-- 45 unit tests covering the parser, copy-rule presets, and clone field mapping
+- 99 unit tests covering the parser, copy-rule presets, clone field mapping, badge geometry,
+  alpha compositing, media ownership, idempotency, and non-destructive failure
 - `build/package.ps1` for Release + `.pext` packaging
 - Project documentation: implementation plan, development guide, and verified Playnite SDK notes
 - MIT license, `.gitignore`, contribution guide

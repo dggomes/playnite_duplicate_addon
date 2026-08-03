@@ -19,6 +19,28 @@ namespace RemotePlayDuplicator.Models
         /// <summary>Select the created entries in library view once a run finishes.</summary>
         public bool SelectCreatedGames { get; set; } = true;
 
+        /// <summary>
+        /// How to handle covers that aren't the reference 810x1080 canvas. Strict by default —
+        /// skip and report rather than guess at an unfamiliar image.
+        /// </summary>
+        public BadgeFitPolicy BadgeFitPolicy { get; set; } = BadgeFitPolicy.Strict;
+
+        /// <summary>Optional path overriding the shipped Xbox badge.</summary>
+        public string XboxBadgePath { get; set; }
+
+        /// <summary>Optional path overriding the shipped PlayStation badge.</summary>
+        public string PlayStationBadgePath { get; set; }
+
+        public string GetBadgeOverride(RemotePlayPlatform platform)
+        {
+            switch (platform)
+            {
+                case RemotePlayPlatform.Xbox: return XboxBadgePath;
+                case RemotePlayPlatform.PlayStation: return PlayStationBadgePath;
+                default: return null;
+            }
+        }
+
         public RemotePlayDuplicatorSettings Copy()
         {
             return new RemotePlayDuplicatorSettings
@@ -26,7 +48,10 @@ namespace RemotePlayDuplicator.Models
                 SingleDuplicateDefaults = SingleDuplicateDefaults?.Clone(),
                 BulkRemoteDefaults = BulkRemoteDefaults?.Clone(),
                 WarnWhenNameExists = WarnWhenNameExists,
-                SelectCreatedGames = SelectCreatedGames
+                SelectCreatedGames = SelectCreatedGames,
+                BadgeFitPolicy = BadgeFitPolicy,
+                XboxBadgePath = XboxBadgePath,
+                PlayStationBadgePath = PlayStationBadgePath
             };
         }
     }
