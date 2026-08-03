@@ -113,6 +113,49 @@ namespace LibraryEntryDuplicator.Tests
             }
         }
 
+        [Theory]
+        [InlineData("Remote Play, Cloud", new[] { "Remote Play", "Cloud" })]
+        [InlineData("Remote Play;Cloud", new[] { "Remote Play", "Cloud" })]
+        [InlineData("  Remote Play ,  Cloud  ", new[] { "Remote Play", "Cloud" })]
+        [InlineData("Cloud,,Cloud , cloud", new[] { "Cloud" })]
+        [InlineData("Remote Play", new[] { "Remote Play" })]
+        public void TheTagBoxAcceptsSeveralTags(string typed, string[] expected)
+        {
+            // One text box beats a tag editor, and Playnite tag names don't contain commas.
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTag = typed;
+
+            Assert.Equal(expected, rules.AddTags);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData(" , ; ")]
+        public void AnEmptyTagBoxMeansNoTags(string typed)
+        {
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTag = typed;
+
+            Assert.Empty(rules.AddTags);
+            Assert.Null(rules.AddTag);
+        }
+
+        [Fact]
+        public void TheTagBoxRoundTripsWhatItShows()
+        {
+            // What the dialog displays on reopen has to parse back to the same tags.
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTag = "Remote Play, Cloud, Xbox";
+
+            var shown = rules.AddTag;
+            var reparsed = CopyRules.DistinctEntryDefaults();
+            reparsed.AddTag = shown;
+
+            Assert.Equal(rules.AddTags, reparsed.AddTags);
+        }
+
         [Fact]
         public void MultipleTagsCanBeAdded()
         {
@@ -122,7 +165,7 @@ namespace LibraryEntryDuplicator.Tests
             rules.AddTags.Add("Remote Play");
 
             Assert.Equal(new[] { "Cloud", "Remote Play" }, rules.AddTags);
-            Assert.Equal("Cloud", rules.AddTag);
+            Assert.Equal("Cloud, Remote Play", rules.AddTag);
         }
 
         [Fact]

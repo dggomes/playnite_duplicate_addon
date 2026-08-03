@@ -73,7 +73,8 @@ metadata download to fill in per entry. Tick anything back on in the dialog that
 carried over; what the dialog shows is exactly what gets copied.
 
 Each row also has its own badge selector, so one batch can mix services freely, and entries are
-tagged `Remote Play` by default (clear the tag box for none).
+tagged `Remote Play` by default. **Separate several tags with commas** — `Remote Play, Cloud` —
+or clear the box for none. The default is configurable in settings.
 
 ### Building a cloud-gaming library
 

@@ -244,7 +244,7 @@ namespace LibraryEntryDuplicator.UI
             options.Children.Add(finishCombo);
             options.Children.Add(Header("Artwork"));
             options.Children.Add(mediaCombo);
-            options.Children.Add(Header("Add tag to every entry (blank for none)"));
+            options.Children.Add(Header("Tags added to every entry — separate several with commas (blank for none)"));
             options.Children.Add(tagBox);
             options.Children.Add(Header("Copy from template — launch settings only by default; " +
                                         "everything else is filled in per entry by the metadata download"));
