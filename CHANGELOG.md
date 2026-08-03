@@ -7,6 +7,9 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
+>
+> The 0.x entries below are development history. Those pre-release builds have been removed, so
+> only 1.0.0 and later have download pages.
 
 ## [1.0.0] — 2026-08-03
 
@@ -16,7 +19,7 @@ metadata downloaded from IGDB, covers badged, platforms switched.
 Everything below is the accumulated 0.x history, kept because the copy-rule defaults and the
 badge behaviour changed several times along the way.
 
-## [0.10.0] — 2026-08-03
+## 0.10.0 — 2026-08-03
 
 ### Changed
 
@@ -43,7 +46,7 @@ badge behaviour changed several times along the way.
 - **`Correct each title`.** `Pick each match` covers the same ground and does it better: you
   see the actual search results instead of guessing at a title and hoping.
 
-## [0.9.0] — 2026-08-03
+## 0.9.0 — 2026-08-03
 
 ### Changed
 
@@ -74,7 +77,7 @@ badge behaviour changed several times along the way.
   It's now only used while the entry still wears the badge made from it. Once the cover changes,
   the new one is badged and becomes the pristine original for future switches.
 
-## [0.8.2] — 2026-08-03
+## 0.8.2 — 2026-08-03
 
 ### Fixed
 
@@ -89,7 +92,7 @@ badge behaviour changed several times along the way.
   It's now only used while the entry still wears the badge made from it. Once the cover changes,
   the new one is badged and becomes the pristine original for future switches.
 
-## [0.8.1] — 2026-08-03
+## 0.8.1 — 2026-08-03
 
 ### Fixed
 
@@ -105,7 +108,7 @@ badge behaviour changed several times along the way.
   The remaining prompts that used `SelectString` — pasting a list, correcting a title — now use
   a themed input window built the same way. **The add-on no longer calls `SelectString` at all.**
 
-## [0.8.0] — 2026-08-03
+## 0.8.0 — 2026-08-03
 
 ### Added
 
@@ -121,7 +124,7 @@ badge behaviour changed several times along the way.
   places. Adding a service means editing one file, and the tests assert that every listed
   service has both a display name and a badge file.
 
-## [0.7.1] — 2026-08-03
+## 0.7.1 — 2026-08-03
 
 ### Fixed
 
@@ -132,7 +135,7 @@ badge behaviour changed several times along the way.
 - Prompts that Playnite sizes its own window to are now one short line, with the context moved
   into the caption, so the window can't be stretched by its own message.
 
-## [0.7.0] — 2026-08-03
+## 0.7.0 — 2026-08-03
 
 ### Changed
 
@@ -152,7 +155,7 @@ badge behaviour changed several times along the way.
   cover, so Xbox → PlayStation *replaces* the badge instead of stacking a second one on top.
   Entries badged before that original was preserved can't be switched, and say so.
 
-## [0.6.1] — 2026-08-03
+## 0.6.1 — 2026-08-03
 
 ### Fixed
 
@@ -169,7 +172,7 @@ badge behaviour changed several times along the way.
   element the add-on builds is now bound to the theme's own `TextBrush`, so it follows whatever
   theme is active.
 
-## [0.6.0] — 2026-08-03
+## 0.6.0 — 2026-08-03
 
 ### Fixed
 
@@ -199,7 +202,7 @@ badge behaviour changed several times along the way.
 `Download metadata and badge covers` now offers three modes: **Use entry names**,
 **Correct each title**, and **Pick each match**.
 
-## [0.5.2] — 2026-08-03
+## 0.5.2 — 2026-08-03
 
 ### Added
 
@@ -216,7 +219,7 @@ badge behaviour changed several times along the way.
 `Download metadata and badge covers` now offers three modes: **Use entry names**,
 **Correct each title**, and **Pick each match**.
 
-## [0.5.1] — 2026-08-03
+## 0.5.1 — 2026-08-03
 
 ### Fixed
 
@@ -235,7 +238,7 @@ badge behaviour changed several times along the way.
   matched, the result now points at Playnite's own edit dialog, which has a proper interactive
   metadata search.
 
-## [0.5.0] — 2026-08-03
+## 0.5.0 — 2026-08-03
 
 ### Changed
 
@@ -263,7 +266,7 @@ badge behaviour changed several times along the way.
     the provider's picker is modal
   - Cancelling one entry's prompt skips that entry, not the whole run
 
-## [0.4.0] — 2026-08-03
+## 0.4.0 — 2026-08-03
 
 ### Changed
 
@@ -284,7 +287,7 @@ badge behaviour changed several times along the way.
   - New rows inherit the previous row's badge, since a batch is usually one platform
   - Blank rows and duplicate names within the run are dropped silently
 
-## [0.3.0] — 2026-08-03
+## 0.3.0 — 2026-08-03
 
 ### ⚠️ Breaking: the extension Id changed
 
@@ -314,7 +317,7 @@ pre-0.3.0 originals; `Apply cover badges` on an unbadged cover works normally.
   likely cause when none were. Per-entry metadata results are logged with the field count and
   source, so a run that finds nothing can be diagnosed from `playnite.log`.
 
-## [0.2.0] — 2026-08-03
+## 0.2.0 — 2026-08-03
 
 ### Renamed: Remote Play Duplicator → **Library Entry Duplicator**
 
@@ -350,7 +353,7 @@ the cloud-gaming origin as the author's primary use.
   replaced, so any tag you added survives.
 - **Automatic badging after metadata**, since badging needs a downloaded cover to composite
   onto. Both steps are toggleable in settings.
-- **Optional cover badges** (#3) — `Apply cover badges` composites an Xbox or
+- **Optional cover badges** — `Apply cover badges` composites an Xbox or
   PlayStation badge onto a game's downloaded cover at the validated 810×1080 geometry, saves
   it as artwork owned by that game, and records what it did
   - Badge platform is chosen at creation time in the bulk dialog and carried through
@@ -386,19 +389,3 @@ the cloud-gaming origin as the author's primary use.
 First installable build. Superseded by 0.2.0.
 
 [1.0.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v1.0.0
-[0.10.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.10.0
-[0.9.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.9.0
-[0.8.2]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.2
-[0.8.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.1
-[0.8.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.0
-[0.7.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.1
-[0.7.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.0
-[0.6.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.1
-[0.6.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.0
-[0.5.2]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.2
-[0.5.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.1
-[0.5.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.0
-[0.4.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.4.0
-[0.3.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.3.0
-[0.2.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.2.0
-[0.1.0-preview]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.1.0-preview
