@@ -182,11 +182,13 @@ namespace LibraryEntryDuplicator.Tests
 
             codec.Images[coverFile] = cover;
 
-            var badgeFile = Path.Combine(root, "XB_RemotePlay.png");
+            var badgeFile = Path.Combine(root, "badge.png");
             File.WriteAllText(badgeFile, "badge-bytes");
             codec.Images[badgeFile] = RawImage.Empty(261, 282);
-            assets.Paths[RemotePlayPlatform.Xbox] = badgeFile;
-            assets.Paths[RemotePlayPlatform.PlayStation] = badgeFile;
+            foreach (var known in RemotePlayPlatforms.All)
+            {
+                assets.Paths[known] = badgeFile;
+            }
 
             if (platform != RemotePlayPlatform.None)
             {
@@ -599,6 +601,48 @@ namespace LibraryEntryDuplicator.Tests
             Assert.Equal(BadgeStatus.Badged, outcome.Status);
             Assert.Contains(pristine, codec.Decoded);
             Assert.Equal(RemotePlayPlatform.PlayStation, ledger.Get(game.Id).Platform);
+        }
+
+        // ------------------------------------------------------------------------ platforms
+
+        [Theory]
+        [InlineData(RemotePlayPlatform.Xbox)]
+        [InlineData(RemotePlayPlatform.PlayStation)]
+        [InlineData(RemotePlayPlatform.GeForceNow)]
+        [InlineData(RemotePlayPlatform.AmazonLuna)]
+        public void BadgesEverySupportedPlatform(RemotePlayPlatform platform)
+        {
+            var game = GameWithCover(platform: platform);
+
+            var outcome = Service().Apply(game, RemotePlayPlatform.None, regenerate: false);
+
+            Assert.Equal(BadgeStatus.Badged, outcome.Status);
+            Assert.Equal(platform, ledger.Get(game.Id).Platform);
+        }
+
+        [Fact]
+        public void EverySupportedPlatformHasAShippedBadgeFile()
+        {
+            // A platform with no asset would fail at badge time rather than compile time.
+            foreach (var platform in RemotePlayPlatforms.All)
+            {
+                Assert.False(
+                    string.IsNullOrEmpty(RemotePlayPlatforms.BadgeFileName(platform)),
+                    $"{platform} has no badge file mapped");
+            }
+
+            Assert.Null(RemotePlayPlatforms.BadgeFileName(RemotePlayPlatform.None));
+        }
+
+        [Fact]
+        public void EverySupportedPlatformHasADisplayName()
+        {
+            foreach (var platform in RemotePlayPlatforms.All)
+            {
+                var name = RemotePlayPlatforms.DisplayName(platform);
+                Assert.False(string.IsNullOrWhiteSpace(name));
+                Assert.NotEqual("No badge", name);
+            }
         }
 
         [Fact]

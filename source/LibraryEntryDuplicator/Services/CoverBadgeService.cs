@@ -88,7 +88,7 @@ namespace LibraryEntryDuplicator.Services
             var badgePath = assets.GetBadgePath(platform);
             if (string.IsNullOrEmpty(badgePath))
             {
-                return Fail(game, $"no badge asset available for {platform}");
+                return Fail(game, $"no badge asset available for {RemotePlayPlatforms.DisplayName(platform)}");
             }
 
             try

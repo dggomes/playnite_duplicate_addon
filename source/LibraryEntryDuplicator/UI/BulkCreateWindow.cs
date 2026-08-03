@@ -80,13 +80,16 @@ namespace LibraryEntryDuplicator.UI
 
                 row.Platform = new ComboBox
                 {
-                    Width = 130,
+                    Width = 150,
                     VerticalContentAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(0, 0, 6, 0)
                 };
-                row.Platform.Items.Add("No badge");
-                row.Platform.Items.Add("Xbox");
-                row.Platform.Items.Add("PlayStation");
+                row.Platform.Items.Add(RemotePlayPlatforms.DisplayName(RemotePlayPlatform.None));
+                foreach (var known in RemotePlayPlatforms.All)
+                {
+                    row.Platform.Items.Add(RemotePlayPlatforms.DisplayName(known));
+                }
+
                 row.Platform.SelectedIndex = PlatformToIndex(platform);
 
                 var remove = new Button
@@ -405,24 +408,19 @@ namespace LibraryEntryDuplicator.UI
             return element;
         }
 
+        // Index 0 is "No badge"; the rest follow RemotePlayPlatforms.All, so adding a
+        // platform there is all it takes to appear here.
         private static int PlatformToIndex(RemotePlayPlatform platform)
         {
-            switch (platform)
-            {
-                case RemotePlayPlatform.Xbox: return 1;
-                case RemotePlayPlatform.PlayStation: return 2;
-                default: return 0;
-            }
+            var found = Array.IndexOf(RemotePlayPlatforms.All, platform);
+            return found < 0 ? 0 : found + 1;
         }
 
         private static RemotePlayPlatform PlatformFromIndex(int index)
         {
-            switch (index)
-            {
-                case 1: return RemotePlayPlatform.Xbox;
-                case 2: return RemotePlayPlatform.PlayStation;
-                default: return RemotePlayPlatform.None;
-            }
+            return index >= 1 && index <= RemotePlayPlatforms.All.Length
+                ? RemotePlayPlatforms.All[index - 1]
+                : RemotePlayPlatform.None;
         }
 
         private static int MediaModeToIndex(MediaMode mode)
