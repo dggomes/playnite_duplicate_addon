@@ -10,6 +10,6 @@ Type: GenericPlugin
 Icon: icon.png
 Links:
   - Name: GitHub
-    Url: https://github.com/dggomes/playnite_duplicate_addon
+    Url: https://github.com/dggomes/playnite-library-entry-duplicator
   - Name: Changelog
-    Url: https://github.com/dggomes/playnite_duplicate_addon/blob/main/CHANGELOG.md
+    Url: https://github.com/dggomes/playnite-library-entry-duplicator/blob/main/CHANGELOG.md

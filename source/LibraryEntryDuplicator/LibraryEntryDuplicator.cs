@@ -1051,13 +1051,9 @@ namespace LibraryEntryDuplicator
 
             AppendPostCreation(message, post);
 
-            var undo = new MessageBoxOption("Undo", false, false);
-            var close = new MessageBoxOption("Close", true, true);
-            var choice = PlayniteApi.Dialogs.ShowMessage(
-                message.ToString(),
-                DialogCaption,
-                System.Windows.MessageBoxImage.Information,
-                new List<MessageBoxOption> { undo, close });
+            const string undo = "Undo";
+            var choice = MessageWindow.Show(
+                PlayniteApi.Dialogs, DialogCaption, message.ToString(), undo, "Close");
 
             if (choice == undo)
             {

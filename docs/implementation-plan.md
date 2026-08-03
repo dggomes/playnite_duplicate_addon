@@ -355,7 +355,7 @@ which extension updates replace.
 ## 11. API usage
 
 ```powershell
-Toolbox.exe new GenericPlugin "Library Entry Duplicator" "C:\src\playnite_duplicate_addon\source"
+Toolbox.exe new GenericPlugin "Library Entry Duplicator" "C:\src\playnite-library-entry-duplicator\source"
 ```
 
 ### Menu
@@ -447,7 +447,7 @@ public class DuplicatorSettings
 ## 12. Project structure
 
 ```
-playnite_duplicate_addon/
+playnite-library-entry-duplicator/
 ├── LibraryEntryDuplicator.sln
 ├── source/LibraryEntryDuplicator/
 │   ├── LibraryEntryDuplicator.csproj
@@ -481,7 +481,7 @@ Type: GenericPlugin
 Icon: icon.png
 Links:
   - Name: GitHub
-    Url: https://github.com/dggomes/playnite_duplicate_addon
+    Url: https://github.com/dggomes/playnite-library-entry-duplicator
 ```
 
 Required fields: `Id`, `Name`, `Author`, `Version`, `Module`, `Type`. `Version` must parse as a

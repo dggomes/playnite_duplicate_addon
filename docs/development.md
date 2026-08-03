@@ -108,7 +108,7 @@ in a separate portable Playnite install.
 ## Packaging
 
 ```powershell
-& "$env:LOCALAPPDATA\Playnite\Toolbox.exe" pack "C:\src\playnite_duplicate_addon\source\LibraryEntryDuplicator\bin\Release" "C:\src\playnite_duplicate_addon\dist"
+& "$env:LOCALAPPDATA\Playnite\Toolbox.exe" pack "C:\src\playnite-library-entry-duplicator\source\LibraryEntryDuplicator\bin\Release" "C:\src\playnite-library-entry-duplicator\dist"
 ```
 
 Produces `LibraryEntryDuplicator_0_3_0.pext`. Confirm the exact folder Toolbox expects after
