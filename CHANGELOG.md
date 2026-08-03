@@ -8,6 +8,23 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.6.1] — 2026-08-03
+
+### Fixed
+
+- **`Pick each match` was invisible**, which is why the option never appeared.
+  `ShowMessage` with a custom option list appends every button to a single row and sizes the
+  window to the *message text* — four options pushed the last two outside the window entirely.
+  The same dialog also rendered with an unthemed white background and white-on-white text.
+
+  Both prompts now use a purpose-built themed window: one full-width button per option, each
+  carrying its own explanation instead of everything being crammed into the message.
+
+- **Unreadable dark text on dark backgrounds.** A `TextBlock` created in code doesn't inherit
+  Playnite's theme colour — it falls back to the WPF default, which is near-black. Every text
+  element the add-on builds is now bound to the theme's own `TextBrush`, so it follows whatever
+  theme is active.
+
 ## [0.6.0] — 2026-08-03
 
 ### Fixed
@@ -224,6 +241,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.6.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.1
 [0.6.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.0
 [0.5.2]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.2
 [0.5.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.1

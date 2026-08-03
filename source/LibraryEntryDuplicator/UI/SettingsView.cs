@@ -14,7 +14,7 @@ namespace LibraryEntryDuplicator.UI
         {
             var warn = new CheckBox
             {
-                Content = "Warn when a game with the same name already exists",
+                Content = Theme.Text("Warn when a game with the same name already exists"),
                 IsChecked = model.Settings.WarnWhenNameExists,
                 Margin = new Thickness(0, 4, 0, 4)
             };
@@ -23,7 +23,7 @@ namespace LibraryEntryDuplicator.UI
 
             var select = new CheckBox
             {
-                Content = "Select created entries in library view after a run",
+                Content = Theme.Text("Select created entries in library view after a run"),
                 IsChecked = model.Settings.SelectCreatedGames,
                 Margin = new Thickness(0, 4, 0, 4)
             };
@@ -32,7 +32,7 @@ namespace LibraryEntryDuplicator.UI
 
             var metadata = new CheckBox
             {
-                Content = "After creating entries, download their metadata automatically",
+                Content = Theme.Text("After creating entries, download their metadata automatically"),
                 IsChecked = model.Settings.AutoDownloadMetadata,
                 Margin = new Thickness(0, 4, 0, 0)
             };
@@ -41,7 +41,7 @@ namespace LibraryEntryDuplicator.UI
 
             var badges = new CheckBox
             {
-                Content = "Then apply the Remote Play cover badge",
+                Content = Theme.Text("Then apply the Remote Play cover badge"),
                 IsChecked = model.Settings.AutoApplyBadges,
                 Margin = new Thickness(0, 4, 0, 4)
             };
@@ -74,45 +74,30 @@ namespace LibraryEntryDuplicator.UI
                     : BadgeFitPolicy.Proportional;
 
             var panel = new StackPanel { Margin = new Thickness(12) };
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Copy rules are chosen per run in the create dialog.",
-                Opacity = 0.8,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 12)
-            });
+            var intro = Theme.Subtle("Copy rules are chosen per run in the create dialog.");
+            intro.Margin = new Thickness(0, 0, 0, 12);
+            panel.Children.Add(intro);
             panel.Children.Add(warn);
             panel.Children.Add(select);
             panel.Children.Add(metadata);
             panel.Children.Add(badges);
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Metadata comes from whichever metadata extensions you have installed " +
-                       "(IGDB and so on). Only empty fields are filled, so curated entries are " +
-                       "left alone. Badging needs a downloaded cover, so it runs after metadata " +
-                       "and only when a Remote Play platform was chosen.",
-                Opacity = 0.8,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(20, 4, 0, 0)
-            });
+            var note = Theme.Subtle(
+                "Metadata comes from whichever metadata extensions you have installed " +
+                "(IGDB and so on). Only empty fields are filled, so curated entries are " +
+                "left alone. Badging needs a downloaded cover, so it runs after metadata " +
+                "and only when a Remote Play platform was chosen.");
+            note.Margin = new Thickness(20, 4, 0, 0);
+            panel.Children.Add(note);
 
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Tag added to badged entries (blank for none)",
-                Opacity = 0.8,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 14, 0, 0)
-            });
+            var tagLabel = Theme.Subtle("Tag added to badged entries (blank for none)");
+            tagLabel.Margin = new Thickness(0, 14, 0, 0);
+            panel.Children.Add(tagLabel);
             panel.Children.Add(tagBox);
             panel.Children.Add(platformTag);
 
-            panel.Children.Add(new TextBlock
-            {
-                Text = "Covers that aren't the badge's reference size",
-                Opacity = 0.8,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 14, 0, 0)
-            });
+            var fitLabel = Theme.Subtle("Covers that aren't the badge's reference size");
+            fitLabel.Margin = new Thickness(0, 14, 0, 0);
+            panel.Children.Add(fitLabel);
             panel.Children.Add(fitCombo);
 
             Content = panel;
