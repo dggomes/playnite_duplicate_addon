@@ -46,7 +46,9 @@ namespace LibraryEntryDuplicator.UI
             IDialogsFactory dialogs,
             string templateName,
             CopyRules defaults,
-            FinishMode defaultFinish)
+            FinishMode defaultFinish,
+            string windowTitle = "Create multiple copies",
+            string prefillName = null)
         {
             var rules = defaults.Clone();
 
@@ -57,7 +59,7 @@ namespace LibraryEntryDuplicator.UI
                 ShowCloseButton = true
             });
 
-            window.Title = "Create multiple copies";
+            window.Title = windowTitle;
             window.Width = 640;
             window.Height = 720;
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -148,7 +150,9 @@ namespace LibraryEntryDuplicator.UI
 
             for (var i = 0; i < InitialRows; i++)
             {
-                addRow(null, RemotePlayPlatform.None, i == 0);
+                // Prefilling the first row is what lets the duplicate flow reuse this window:
+                // one row already holding "Name (Copy)", ready to edit or add to.
+                addRow(i == 0 ? prefillName : null, RemotePlayPlatform.None, i == 0);
             }
 
             // ------------------------------------------------------------------ row toolbar
@@ -160,17 +164,19 @@ namespace LibraryEntryDuplicator.UI
             pasteButton.ToolTip = "Fill rows from a pasted list, one name per line";
             pasteButton.Click += (s, e) =>
             {
-                var pasted = dialogs.SelectString(
-                    "One entry name per line",
-                    "Paste list \u2014 blank lines and # comments are ignored",
-                    string.Empty);
-                if (!pasted.Result || string.IsNullOrWhiteSpace(pasted.SelectedString))
+                var pasted = TextInputWindow.Show(
+                    dialogs,
+                    "Paste list",
+                    "One entry name per line. Blank lines and # comments are ignored.",
+                    string.Empty,
+                    multiline: true);
+                if (string.IsNullOrWhiteSpace(pasted))
                 {
                     return;
                 }
 
                 var platform = LastPlatform(rows);
-                foreach (var parsed in BulkNameParser.Parse(pasted.SelectedString, null).Names)
+                foreach (var parsed in BulkNameParser.Parse(pasted, null).Names)
                 {
                     var empty = rows.FirstOrDefault(r => string.IsNullOrWhiteSpace(r.Name.Text));
                     if (empty != null)
