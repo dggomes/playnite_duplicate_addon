@@ -8,6 +8,33 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.10.0] — 2026-08-03
+
+### Changed
+
+- **`Duplicate entry...` now starts with launch settings only** — the launch action and install
+  directory/state — rather than everything ticked. Scripts, links, organization and all the
+  title-specific fields are off, since the metadata download fills those in per entry. Tick
+  anything back on that you do want.
+
+  This also removes the rule-adjusting that used to happen *after* the dialog closed. The
+  dialog now shows exactly what will be copied, and that's what gets copied.
+
+- **`After creating` moved to the top of the options**, above artwork, tag and the copy rules.
+  It's the choice that most changes the outcome, and the copy rules are correct by default.
+
+- **The `Remote Play` tag is now prefilled** into the create dialog, so every entry gets it
+  unless you clear the box. It used to be added silently, and only to badged entries.
+
+  Being prefilled rather than forced means it's visible before anything is created, and
+  clearing the box genuinely means no tag — nothing reinstates it afterwards. The name is still
+  configurable in settings.
+
+### Removed
+
+- **`Correct each title`.** `Pick each match` covers the same ground and does it better: you
+  see the actual search results instead of guessing at a title and hoping.
+
 ## [0.9.0] — 2026-08-03
 
 ### Changed
@@ -350,6 +377,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.10.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.10.0
 [0.9.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.9.0
 [0.8.2]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.2
 [0.8.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.1
