@@ -237,7 +237,26 @@ foreach (var plugin in PlayniteApi.Addons.Plugins.OfType<MetadataPlugin>())
   InstallSize=18`
 - `MetadataFile` — `Path` (local path *or* URL), `Content` (bytes), `FileName`, `HasContent`
 
-Two gotchas:
+### Never use interactive mode from a plugin
+
+`MetadataRequestOptions(game, backgroundDownload)` takes a flag, and `false` sounds
+attractive — it makes the provider show its own match picker, which would let a user resolve
+an ambiguous title like "Avatar". **Don't.** Driving it from a plugin froze Playnite to a
+black screen and killed the app.
+
+Playnite's own bulk downloader passes **`true` on every single call** — `MetadataDownloader.cs`
+contains exactly one `MetadataRequestOptions` construction and zero uses of `false`. The
+interactive path exists for one specific place in Playnite's own UI and isn't built to be
+driven from outside it.
+
+With `true`, `IgdbLazyMetadataProvider` matches on name, release year and library ids, and on
+no match sets an empty result so every field is skipped silently. That's the supported
+behaviour. To help a user disambiguate, change what you *search for* rather than how you
+search: build a proxy `Game` carrying the corrected title and pass that in the request. The
+provider only reads `Name`, release year and library ids off it, so results still apply to the
+real game, and a misbehaving provider can't mutate the actual record.
+
+### Two more gotchas
 
 - **`GetMetadataFieldArgs.CancelToken` is read-only.** There's a parameterless constructor and
   no way to inject your own token, so cancellation has to be honoured by your own loop.

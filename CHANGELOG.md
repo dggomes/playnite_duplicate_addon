@@ -8,6 +8,25 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.5.1] — 2026-08-03
+
+### Fixed
+
+- **`Choose each match` froze Playnite to a black screen and crashed it.** Removed.
+
+  It relied on the metadata provider showing its own modal match picker
+  (`MetadataRequestOptions` with `backgroundDownload: false`). That turns out to be off the
+  supported path: Playnite's own bulk downloader passes `true` on every call and never uses
+  interactive mode, which exists for one specific place in Playnite's own UI.
+
+  Replaced with **`Correct each title`**, which solves the same problem safely. You give the
+  exact official title to search for, up front, on the UI thread with nothing slow happening;
+  matching then runs in the background as normal. The entry keeps its own name either way.
+
+  Cancelling one title skips that entry rather than the run. When something still can't be
+  matched, the result now points at Playnite's own edit dialog, which has a proper interactive
+  metadata search.
+
 ## [0.5.0] — 2026-08-03
 
 ### Changed
@@ -158,6 +177,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.5.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.1
 [0.5.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.0
 [0.4.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.4.0
 [0.3.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.3.0

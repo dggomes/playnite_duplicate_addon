@@ -74,13 +74,11 @@ namespace LibraryEntryDuplicator.Tests
             public bool ReturnNull { get; set; }
             public int CreateCalls { get; private set; }
             public List<string> RequestedNames { get; } = new List<string>();
-            public List<bool> BackgroundFlags { get; } = new List<bool>();
 
-            public OnDemandMetadataProvider CreateProvider(Game game, bool background)
+            public OnDemandMetadataProvider CreateProvider(Game game)
             {
                 CreateCalls++;
                 RequestedNames.Add(game.Name);
-                BackgroundFlags.Add(background);
                 return ReturnNull ? null : Provider;
             }
         }
@@ -407,30 +405,6 @@ namespace LibraryEntryDuplicator.Tests
 
             Assert.NotEqual(MetadataStatus.Updated, outcome.Status);
             Assert.Equal(0, gateway.UpdateCalls);
-        }
-
-        [Fact]
-        public void SearchesAutomaticallyByDefault()
-        {
-            var provider = new FakeProvider { Description = "x" };
-            provider.AvailableFields.Add(MetadataField.Description);
-            var source = new FakeSource("IGDB", provider);
-
-            Service(source).Download(BareGame(), CancellationToken.None);
-
-            Assert.True(Assert.Single(source.BackgroundFlags));
-        }
-
-        [Fact]
-        public void InteractiveModeLetsTheProviderShowItsOwnPicker()
-        {
-            var provider = new FakeProvider { Description = "x" };
-            provider.AvailableFields.Add(MetadataField.Description);
-            var source = new FakeSource("IGDB", provider);
-
-            Service(source).Download(BareGame(), CancellationToken.None, interactive: true);
-
-            Assert.False(Assert.Single(source.BackgroundFlags));
         }
 
         [Fact]

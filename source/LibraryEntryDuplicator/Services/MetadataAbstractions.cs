@@ -33,12 +33,13 @@ namespace LibraryEntryDuplicator.Services
         /// Opens a provider for one game. The caller disposes it.
         /// Returns null when this source can't handle the game.
         /// </summary>
-        /// <param name="background">
-        /// True to match automatically. False lets the provider show its own match picker —
-        /// which is what makes an ambiguous title like "Avatar" resolvable — but it is modal,
-        /// so it must only be used on the UI thread.
-        /// </param>
-        OnDemandMetadataProvider CreateProvider(Game game, bool background);
+        /// <remarks>
+        /// Always requests a background (non-interactive) match. The SDK also allows an
+        /// interactive mode where the provider shows its own modal picker, but Playnite's own
+        /// bulk downloader never uses it, and driving it from a plugin locked up the UI. See
+        /// docs/sdk-notes.md.
+        /// </remarks>
+        OnDemandMetadataProvider CreateProvider(Game game);
     }
 
     /// <summary>
