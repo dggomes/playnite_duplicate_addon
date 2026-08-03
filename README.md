@@ -4,9 +4,8 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.10.0 preview.** Builds clean with 146 passing unit tests. Being actively tested
-> in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
-> the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
+> **v1.0.0** — 146 passing unit tests, and verified end to end in a real Playnite library:
+> entries created, metadata downloaded, covers badged, platforms switched.
 
 ---
 
