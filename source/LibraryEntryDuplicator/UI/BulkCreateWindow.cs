@@ -268,12 +268,10 @@ namespace LibraryEntryDuplicator.UI
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star) });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            grid.Children.Add(Place(new TextBlock
-            {
-                Text = "Template: " + templateName,
-                FontWeight = FontWeights.Bold,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            }, 0));
+            var templateLabel = Theme.Text("Template: " + templateName);
+            templateLabel.FontWeight = FontWeights.Bold;
+            templateLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+            grid.Children.Add(Place(templateLabel, 0));
 
             grid.Children.Add(Place(
                 Header("One entry per row. The badge is applied later, once metadata supplies a cover."), 1));
@@ -367,7 +365,7 @@ namespace LibraryEntryDuplicator.UI
         {
             return new CheckBox
             {
-                Content = text,
+                Content = Theme.Text(text),
                 IsChecked = isChecked,
                 Margin = new Thickness(0, 3, 0, 3)
             };
@@ -375,13 +373,9 @@ namespace LibraryEntryDuplicator.UI
 
         private static TextBlock Header(string text)
         {
-            return new TextBlock
-            {
-                Text = text,
-                Margin = new Thickness(0, 10, 0, 4),
-                TextWrapping = TextWrapping.Wrap,
-                Opacity = 0.8
-            };
+            var block = Theme.Subtle(text);
+            block.Margin = new Thickness(0, 10, 0, 4);
+            return block;
         }
 
         private static UIElement Place(UIElement element, int row)

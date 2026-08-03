@@ -154,6 +154,32 @@ as a **literal `@` character** in the visible menu label.
 Menu items are constructed every time the menu opens, so `GetGameMenuItems` must stay cheap —
 inspect the selection and return. All real work goes in the `Action`.
 
+## Building UI in code
+
+Two things bite when you construct controls rather than declaring them in XAML.
+
+**A code-created `TextBlock` does not get the theme's text colour.** Playnite styles specific
+control types; a bare `TextBlock` falls back to the WPF default, which is near-black and
+invisible on a dark theme. Bind it to the theme's own brush:
+
+```csharp
+block.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+```
+
+Desktop themes define `TextBrush`, `GlyphBrush`, `NormalBrush`, `ControlBackgroundBrush`,
+`PopupBackgroundBrush`, `HoverBrush` and friends (`Themes/Desktop/Default/Constants.xaml`).
+The same applies to a `CheckBox`'s string content — pass a themed `TextBlock` instead.
+
+**`ShowMessage` with a custom `MessageBoxOption` list only fits about three buttons.**
+`MessageBoxWindow` appends every option to a single-row `StackPanel` and sizes the window to
+the *message text*, not the buttons. Four options pushed the last two outside the window
+entirely — invisible, unreachable — and the window rendered with an unthemed white background
+and white-on-white text. Two options render correctly.
+
+For anything beyond a couple of choices, build a window with `Dialogs.CreateWindow` and lay the
+options out yourself. That also lets each option carry its own explanation instead of cramming
+them all into the message.
+
 ## Dialogs
 
 ```csharp

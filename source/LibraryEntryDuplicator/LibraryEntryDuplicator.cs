@@ -367,24 +367,22 @@ namespace LibraryEntryDuplicator
         /// </summary>
         private RemotePlayPlatform AskBadgePlatform(int count)
         {
-            var xbox = new MessageBoxOption("Xbox", false, false);
-            var playstation = new MessageBoxOption("PlayStation", false, false);
-            var none = new MessageBoxOption("No badge", true, true);
-
             var subject = count == 1 ? "the new entry" : $"all {count} new entries";
-            var choice = PlayniteApi.Dialogs.ShowMessage(
-                $"Apply a Remote Play cover badge to {subject}?\n\n" +
-                "The badge is added after metadata supplies a cover.",
+
+            var chosen = ChoiceWindow.Show(
+                PlayniteApi.Dialogs,
                 DialogCaption,
-                System.Windows.MessageBoxImage.Question,
-                new List<MessageBoxOption> { xbox, playstation, none });
+                $"Apply a Remote Play cover badge to {subject}?\n\n" +
+                "The badge is composited on after metadata supplies a cover.",
+                new List<Choice>
+                {
+                    new Choice("Xbox", RemotePlayPlatform.Xbox),
+                    new Choice("PlayStation", RemotePlayPlatform.PlayStation),
+                    new Choice("No badge", RemotePlayPlatform.None)
+                },
+                cancelText: "No badge");
 
-            if (choice == xbox)
-            {
-                return RemotePlayPlatform.Xbox;
-            }
-
-            return choice == playstation ? RemotePlayPlatform.PlayStation : RemotePlayPlatform.None;
+            return chosen is RemotePlayPlatform platform ? platform : RemotePlayPlatform.None;
         }
 
         // --------------------------------------------------------------- post-creation chain
@@ -558,24 +556,27 @@ namespace LibraryEntryDuplicator
                 return;
             }
 
-            var auto = new MessageBoxOption("Use entry names", true, false);
-            var titled = new MessageBoxOption("Correct each title", false, false);
-            var pick = new MessageBoxOption("Pick each match", false, false);
-            var cancel = new MessageBoxOption("Cancel", false, true);
+            const string modeAuto = "auto";
+            const string modeTitled = "titled";
+            const string modePick = "pick";
 
-            var mode = PlayniteApi.Dialogs.ShowMessage(
-                $"Finish {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.\n\n" +
-                "Use entry names \u2014 match automatically on each entry's name.\n\n" +
-                "Correct each title \u2014 give the exact official title to search for. Fixes an " +
-                "ambiguous name landing on the wrong game, without renaming the entry.\n\n" +
-                "Pick each match \u2014 open Playnite's own game editor for each entry, where " +
-                "Download Metadata lets you search and choose from the results. Covers are " +
-                "badged afterwards.",
+            var mode = (string)ChoiceWindow.Show(
+                PlayniteApi.Dialogs,
                 DialogCaption,
-                System.Windows.MessageBoxImage.Question,
-                new List<MessageBoxOption> { auto, titled, pick, cancel });
+                $"Finish {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}. How should they be matched?",
+                new List<Choice>
+                {
+                    new Choice("Use entry names", modeAuto,
+                        "Match automatically on each entry's own name."),
+                    new Choice("Correct each title", modeTitled,
+                        "Give the exact official title to search for. Fixes an ambiguous name " +
+                        "landing on the wrong game. The entry keeps its own name."),
+                    new Choice("Pick each match", modePick,
+                        "Open Playnite's game editor for each entry, where Download Metadata " +
+                        "lets you search and choose from a list of results.")
+                });
 
-            if (mode == null || mode == cancel)
+            if (mode == null)
             {
                 return;
             }
@@ -583,7 +584,7 @@ namespace LibraryEntryDuplicator
             var targets = games;
             var searchNames = new Dictionary<Guid, string>();
 
-            if (mode == titled)
+            if (mode == modeTitled)
             {
                 // Collected up front on the UI thread, with nothing slow running behind them.
                 for (var i = 0; i < games.Count; i++)
@@ -606,7 +607,7 @@ namespace LibraryEntryDuplicator
 
                 targets = games.Where(g => searchNames.ContainsKey(g.Id)).ToList();
             }
-            else if (mode == pick)
+            else if (mode == modePick)
             {
                 targets = OpenEditorForEach(games);
                 if (targets.Count == 0)
@@ -631,7 +632,7 @@ namespace LibraryEntryDuplicator
                 platform,
                 // The editor path has just done the metadata by hand; re-running it would only
                 // fill gaps the user chose to leave.
-                wantMetadata: mode != pick,
+                wantMetadata: mode != modePick,
                 wantBadges: platform != RemotePlayPlatform.None ||
                             recorded.Any(p => p != RemotePlayPlatform.None),
                 progressTitle: $"Finishing {targets.Count} entr{(targets.Count == 1 ? "y" : "ies")}...",
@@ -641,7 +642,7 @@ namespace LibraryEntryDuplicator
             message.AppendLine($"Finished {targets.Count} selected entr{(targets.Count == 1 ? "y" : "ies")}.");
             AppendPostCreation(message, summary);
 
-            if (mode != pick && summary.Metadata.Any(m => m.Status == MetadataStatus.NothingFound))
+            if (mode != modePick && summary.Metadata.Any(m => m.Status == MetadataStatus.NothingFound))
             {
                 message.AppendLine();
                 message.Append(
@@ -791,29 +792,23 @@ namespace LibraryEntryDuplicator
         {
             platform = RemotePlayPlatform.None;
 
-            var xbox = new MessageBoxOption("Xbox", true, false);
-            var playstation = new MessageBoxOption("PlayStation", false, false);
-            var cancel = new MessageBoxOption("Cancel", false, true);
-
             var subject = unrecordedCount == totalCount
-                ? $"{totalCount} selected game(s) have"
-                : $"{unrecordedCount} of {totalCount} selected game(s) have";
+                ? $"{totalCount} selected entr{(totalCount == 1 ? "y has" : "ies have")}"
+                : $"{unrecordedCount} of {totalCount} selected entries have";
 
-            var choice = PlayniteApi.Dialogs.ShowMessage(
-                $"{subject} no Remote Play platform recorded.\n\nWhich badge should they get?",
+            var chosen = ChoiceWindow.Show(
+                PlayniteApi.Dialogs,
                 DialogCaption,
-                System.Windows.MessageBoxImage.Question,
-                new List<MessageBoxOption> { xbox, playstation, cancel });
+                $"{subject} no Remote Play platform recorded.\n\nWhich badge should they get?",
+                new List<Choice>
+                {
+                    new Choice("Xbox", RemotePlayPlatform.Xbox),
+                    new Choice("PlayStation", RemotePlayPlatform.PlayStation)
+                });
 
-            if (choice == xbox)
+            if (chosen is RemotePlayPlatform picked)
             {
-                platform = RemotePlayPlatform.Xbox;
-                return true;
-            }
-
-            if (choice == playstation)
-            {
-                platform = RemotePlayPlatform.PlayStation;
+                platform = picked;
                 return true;
             }
 
