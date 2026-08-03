@@ -72,9 +72,10 @@ directory/state. Everything else describes the template's own title, so it's lef
 metadata download to fill in per entry. Tick anything back on in the dialog that you do want
 carried over; what the dialog shows is exactly what gets copied.
 
-Each row also has its own badge selector, so one batch can mix services freely, and entries are
-tagged `Remote Play` by default. **Separate several tags with commas** — `Remote Play, Cloud` —
-or clear the box for none. The default is configurable in settings.
+Each row also has its own badge selector, so one batch can mix services freely. **Rows you give
+a badge are tagged `Remote Play` automatically**; rows without one aren't, so a plain duplicate
+never picks up a cloud-gaming tag. There's also a tag box for tags you want on every row —
+separate several with commas.
 
 ### Building a cloud-gaming library
 
@@ -84,8 +85,8 @@ or clear the box for none. The default is configurable in settings.
    Amazon Luna, or none). Typing in the last row adds another, or use `Paste list...` to fill
    rows from a pasted block. `Set all badges to first` applies row one's choice to everything.
 4. Choose how metadata should be matched under **After creating**.
-5. Review the artwork, tag and copy rules if you want — the defaults are launch settings only,
-   cleared artwork, and a `Remote Play` tag.
+5. Review the artwork, tags and copy rules if you want — the defaults are launch settings only
+   and cleared artwork. Badged rows get their `Remote Play` tag automatically.
 6. **Create.**
 
 **Back up your Playnite profile before your first large run** — `Settings > Backup`.
@@ -144,10 +145,10 @@ Pick a platform per row when creating, or select entries later and choose `Apply
 restores the original cover. Switching always composites from the preserved unbadged
 original, so it *replaces* the badge rather than stacking a second one on top.
 
-Badged entries are automatically tagged **`Remote Play`**, so they're easy to filter. The tag
-name is configurable in settings and blank disables it; an optional second tag names the
-service (`Xbox Remote Play`, `PlayStation Remote Play`). Entries without a badge are never
-tagged.
+Badged entries are automatically tagged **`Remote Play`**, so they're easy to filter — and
+entries without a badge are never tagged, so a straight duplicate stays clean. The tag name is
+configurable in settings (comma-separate for several, blank to disable), and an optional second
+tag names the service: `Xbox Remote Play`, `Amazon Luna Remote Play`.
 
 - **It won't double-badge.** Running it twice is a no-op. The unbadged original is kept in the
   add-on's user-data folder, so `Regenerate cover badges` and platform switching always

@@ -164,8 +164,7 @@ namespace LibraryEntryDuplicator
                 settings.Settings.DistinctEntryDefaults ?? CopyRules.DistinctEntryDefaults(),
                 DefaultFinishMode(),
                 windowTitle: "Duplicate entry",
-                prefillName: template.Name + " (Copy)",
-                defaultTag: settings.Settings.RemotePlayTag);
+                prefillName: template.Name + " (Copy)");
 
             if (request == null || request.Entries.Count == 0)
             {
@@ -974,24 +973,44 @@ namespace LibraryEntryDuplicator
         /// Tagging is driven by the entry's badge platform rather than applied blanket, so a
         /// plain duplicate run never acquires a cloud-gaming tag it has no business having.
         /// </remarks>
+        /// <summary>
+        /// The copy rules for one entry, with its Remote Play tags folded in.
+        /// </summary>
+        /// <remarks>
+        /// Driven by the entry's own badge, not applied across the run. A row with no badge is
+        /// just a duplicate and has no business carrying a cloud-gaming tag, while a badged one
+        /// gets tagged without anyone having to remember to type it. Whatever was typed into
+        /// the dialog's tag box applies to every row either way.
+        /// </remarks>
         private CopyRules RulesFor(CopyRules rules, DuplicateEntry entry)
         {
-            // The shared tag comes from the dialog, which is prefilled from settings — so
-            // clearing that box really does mean no tag, rather than having one reinstated
-            // here. All that's left is the optional per-service one.
-            if (entry.Platform == RemotePlayPlatform.None || !settings.Settings.TagWithPlatformName)
+            if (entry.Platform == RemotePlayPlatform.None)
             {
                 return rules;
             }
 
-            var platformTag = $"{RemotePlayPlatforms.DisplayName(entry.Platform)} Remote Play";
-            if (rules.AddTags.Contains(platformTag, StringComparer.OrdinalIgnoreCase))
+            var tags = new List<string>();
+            if (!string.IsNullOrWhiteSpace(settings.Settings.RemotePlayTag))
+            {
+                tags.AddRange(CopyRules.ParseTags(settings.Settings.RemotePlayTag));
+            }
+
+            if (settings.Settings.TagWithPlatformName)
+            {
+                tags.Add($"{RemotePlayPlatforms.DisplayName(entry.Platform)} Remote Play");
+            }
+
+            var missing = tags
+                .Where(t => !rules.AddTags.Contains(t, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+
+            if (missing.Count == 0)
             {
                 return rules;
             }
 
             var entryRules = rules.Clone();
-            entryRules.AddTags.Add(platformTag);
+            entryRules.AddTags.AddRange(missing);
             return entryRules;
         }
 

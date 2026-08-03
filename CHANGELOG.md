@@ -21,6 +21,11 @@ white background, white text — regardless of how many buttons it carries, so t
 came up blank after a duplicate. It now uses a window this add-on builds itself, which is what
 every other prompt already did. **No dialog in the add-on uses that overload any more.**
 
+The `Remote Play` tag is **driven by the badge again**, not added to everything. A row you give
+a badge gets tagged; a row without one doesn't, so a plain duplicate never picks up a
+cloud-gaming tag it has no business having. The dialog's tag box is now for tags you want on
+every row regardless, and starts empty.
+
 The tag box accepts **several tags**, separated by commas or semicolons — so entries can be
 tagged `Remote Play, Cloud` in one go. Whitespace is trimmed and duplicates dropped. The same
 applies to the prefill in settings.
