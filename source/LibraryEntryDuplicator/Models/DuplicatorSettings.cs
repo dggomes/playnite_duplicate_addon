@@ -68,12 +68,20 @@ namespace LibraryEntryDuplicator.Models
         /// <summary>Optional path overriding the shipped PlayStation badge.</summary>
         public string PlayStationBadgePath { get; set; }
 
+        /// <summary>Optional path overriding the shipped GeForce NOW badge.</summary>
+        public string GeForceNowBadgePath { get; set; }
+
+        /// <summary>Optional path overriding the shipped Amazon Luna badge.</summary>
+        public string AmazonLunaBadgePath { get; set; }
+
         public string GetBadgeOverride(RemotePlayPlatform platform)
         {
             switch (platform)
             {
                 case RemotePlayPlatform.Xbox: return XboxBadgePath;
                 case RemotePlayPlatform.PlayStation: return PlayStationBadgePath;
+                case RemotePlayPlatform.GeForceNow: return GeForceNowBadgePath;
+                case RemotePlayPlatform.AmazonLuna: return AmazonLunaBadgePath;
                 default: return null;
             }
         }
@@ -93,7 +101,9 @@ namespace LibraryEntryDuplicator.Models
                 RemotePlayTag = RemotePlayTag,
                 TagWithPlatformName = TagWithPlatformName,
                 XboxBadgePath = XboxBadgePath,
-                PlayStationBadgePath = PlayStationBadgePath
+                PlayStationBadgePath = PlayStationBadgePath,
+                GeForceNowBadgePath = GeForceNowBadgePath,
+                AmazonLunaBadgePath = AmazonLunaBadgePath
             };
         }
     }

@@ -377,6 +377,27 @@ namespace LibraryEntryDuplicator
         /// <summary>
         /// Asks which Remote Play badge the new entries should get, if any.
         /// </summary>
+        /// <summary>
+        /// The badge options, built from the one platform list so a new service shows up
+        /// everywhere at once.
+        /// </summary>
+        private static List<Choice> PlatformChoices(
+            bool includeNone,
+            string noneLabel = "No badge",
+            string noneDescription = null)
+        {
+            var choices = RemotePlayPlatforms.All
+                .Select(p => new Choice(RemotePlayPlatforms.DisplayName(p), p))
+                .ToList();
+
+            if (includeNone)
+            {
+                choices.Add(new Choice(noneLabel, RemotePlayPlatform.None, noneDescription));
+            }
+
+            return choices;
+        }
+
         private RemotePlayPlatform AskBadgePlatform(int count)
         {
             var subject = count == 1 ? "the new entry" : $"all {count} new entries";
@@ -386,12 +407,7 @@ namespace LibraryEntryDuplicator
                 DialogCaption,
                 $"Apply a Remote Play cover badge to {subject}?\n\n" +
                 "The badge is composited on after metadata supplies a cover.",
-                new List<Choice>
-                {
-                    new Choice("Xbox", RemotePlayPlatform.Xbox),
-                    new Choice("PlayStation", RemotePlayPlatform.PlayStation),
-                    new Choice("No badge", RemotePlayPlatform.None)
-                },
+                PlatformChoices(includeNone: true),
                 cancelText: "No badge");
 
             return chosen is RemotePlayPlatform platform ? platform : RemotePlayPlatform.None;
@@ -775,13 +791,8 @@ namespace LibraryEntryDuplicator
                 PlayniteApi.Dialogs,
                 DialogCaption,
                 $"Which badge should {(games.Count == 1 ? "this entry" : $"these {games.Count} entries")} carry?",
-                new List<Choice>
-                {
-                    new Choice("Xbox", RemotePlayPlatform.Xbox),
-                    new Choice("PlayStation", RemotePlayPlatform.PlayStation),
-                    new Choice("Remove the badge", RemotePlayPlatform.None,
-                        "Restore the original unbadged cover.")
-                });
+                PlatformChoices(includeNone: true, noneLabel: "Remove the badge",
+                    noneDescription: "Restore the original unbadged cover."));
 
             if (chosen == null)
             {
@@ -806,7 +817,7 @@ namespace LibraryEntryDuplicator
                         var game = PlayniteApi.Database.Games.Get(games[i].Id) ?? games[i];
                         args.Text = target == RemotePlayPlatform.None
                             ? $"Removing badge from {game.Name}..."
-                            : $"Switching {game.Name} to {target}...";
+                            : $"Switching {game.Name} to {RemotePlayPlatforms.DisplayName(target)}...";
 
                         try
                         {
@@ -852,7 +863,8 @@ namespace LibraryEntryDuplicator
             var message = new StringBuilder();
             message.AppendLine(target == RemotePlayPlatform.None
                 ? $"Removed the badge from {changed} of {outcomes.Count} entr{(outcomes.Count == 1 ? "y" : "ies")}."
-                : $"Switched {changed} of {outcomes.Count} entr{(outcomes.Count == 1 ? "y" : "ies")} to {target}.");
+                : $"Switched {changed} of {outcomes.Count} entr{(outcomes.Count == 1 ? "y" : "ies")} " +
+                  $"to {RemotePlayPlatforms.DisplayName(target)}.");
 
             foreach (var group in outcomes.Where(o => o.Status != BadgeStatus.Badged).GroupBy(o => o.Status))
             {
@@ -971,11 +983,7 @@ namespace LibraryEntryDuplicator
                 PlayniteApi.Dialogs,
                 DialogCaption,
                 $"{subject} no Remote Play platform recorded.\n\nWhich badge should they get?",
-                new List<Choice>
-                {
-                    new Choice("Xbox", RemotePlayPlatform.Xbox),
-                    new Choice("PlayStation", RemotePlayPlatform.PlayStation)
-                });
+                PlatformChoices(includeNone: false));
 
             if (chosen is RemotePlayPlatform picked)
             {
@@ -1142,7 +1150,7 @@ namespace LibraryEntryDuplicator
 
             if (settings.Settings.TagWithPlatformName)
             {
-                tags.Add($"{entry.Platform} Remote Play");
+                tags.Add($"{RemotePlayPlatforms.DisplayName(entry.Platform)} Remote Play");
             }
 
             if (tags.Count == 0)

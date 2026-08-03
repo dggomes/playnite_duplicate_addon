@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.7.1 preview.** Builds clean with 138 passing unit tests. Being actively tested
+> **Status: v0.8.0 preview.** Builds clean with 144 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -35,7 +35,7 @@ launches.
 Anywhere one launch configuration should appear as several library entries:
 
 - **Cloud gaming** — Xbox Cloud Gaming / Better xCloud, GeForce NOW, PlayStation Remote Play,
-  Amazon Luna: one browser or PWA command, many games
+  Amazon Luna: one browser or PWA command, many games. All four have badges included.
 - **Local streaming** — Moonlight / Sunshine, Steam Link
 - **Emulators** — one emulator profile, many ROMs; or the same game under different cores
 - **Modded and vanilla variants** of the same game, side by side
@@ -77,7 +77,8 @@ duplicate and inherits everything.
 
 1. Get **one** entry working — the right launch command, confirmed to actually launch.
 2. Right-click it → `Duplicate Entry` → `Create multiple copies...`
-3. Fill in a row per entry: a name, and optionally a **badge** (Xbox / PlayStation / none).
+3. Fill in a row per entry: a name, and optionally a **badge** (Xbox, PlayStation,
+   GeForce NOW, Amazon Luna, or none).
    Typing in the last row adds another, or use `Paste list...` to fill rows from a pasted
    block. `Set all badges to first` applies row one's choice to everything.
 4. Review the copy rules. By default copies inherit **only the launch settings** — the launch
@@ -133,13 +134,16 @@ providers it found and what each entry returned.
 ## Cover badges (optional)
 
 This is the one cloud-gaming-specific feature, and it's entirely opt-in. It composites a
-Remote Play badge into the bottom-right of a downloaded cover, so streamed entries are
-visually distinct from installed ones.
+service badge into the bottom-right of a downloaded cover, so streamed entries are visually
+distinct from installed ones.
+
+Badges ship for **Xbox**, **PlayStation**, **GeForce NOW** and **Amazon Luna**. Each entry
+picks its own, so one batch can mix services freely.
 
 Pick a platform per row when creating, or select entries later and choose `Apply cover badges`.
 
-**`Switch badge platform...`** changes entries between Xbox and PlayStation, or removes the
-badge and restores the original cover. Switching always composites from the preserved unbadged
+**`Switch badge platform...`** moves entries between services, or removes the badge and
+restores the original cover. Switching always composites from the preserved unbadged
 original, so it *replaces* the badge rather than stacking a second one on top.
 
 Badged entries are automatically tagged **`Remote Play`**, so they're easy to filter. The tag
@@ -246,7 +250,7 @@ Moonlight, or any other platform, storefront or metadata provider.
 All product names, logos and brands are the property of their respective owners, and are used
 here **only** to describe what this add-on interoperates with.
 
-The bundled Xbox and PlayStation badge images incorporate third-party trademarks and are
-**not** covered by this project's MIT licence — see [`NOTICE.md`](NOTICE.md) before
+The bundled Xbox, PlayStation, GeForce NOW and Amazon Luna badge images incorporate
+third-party trademarks and are **not** covered by this project's MIT licence — see [`NOTICE.md`](NOTICE.md) before
 redistributing or forking. You can point the add-on at your own badge images instead; nothing
 depends on the shipped files.

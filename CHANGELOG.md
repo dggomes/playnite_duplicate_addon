@@ -8,6 +8,22 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.8.0] — 2026-08-03
+
+### Added
+
+- **GeForce NOW and Amazon Luna badges.** Four services now ship badges — Xbox, PlayStation,
+  GeForce NOW, Amazon Luna — and each entry picks its own, so one batch can mix them freely.
+  Both new images are 261×282 with transparency, matching the existing pair exactly.
+- Each service has its own badge-path override in settings, as Xbox and PlayStation already did.
+
+### Changed
+
+- Every platform list — the per-row dropdown, the badge chooser, the switch dialog, the
+  settings overrides — is now generated from a single list rather than hardcoded in five
+  places. Adding a service means editing one file, and the tests assert that every listed
+  service has both a display name and a badge file.
+
 ## [0.7.1] — 2026-08-03
 
 ### Fixed
@@ -272,6 +288,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.8.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.0
 [0.7.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.1
 [0.7.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.0
 [0.6.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.1

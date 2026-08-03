@@ -4,7 +4,7 @@
 Id: LibraryEntryDuplicator_c8f78bcb-0f69-41fb-813b-e553a71f21f7
 Name: Library Entry Duplicator
 Author: Daniel Gomes
-Version: 0.7.1
+Version: 0.8.0
 Module: LibraryEntryDuplicator.dll
 Type: GenericPlugin
 Icon: icon.png

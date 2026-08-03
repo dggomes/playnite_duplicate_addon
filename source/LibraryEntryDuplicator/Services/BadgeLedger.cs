@@ -178,12 +178,7 @@ namespace LibraryEntryDuplicator.Services
 
         public static string FileNameFor(RemotePlayPlatform platform)
         {
-            switch (platform)
-            {
-                case RemotePlayPlatform.Xbox: return "XB_RemotePlay.png";
-                case RemotePlayPlatform.PlayStation: return "PS_RemotePlay.png";
-                default: return null;
-            }
+            return RemotePlayPlatforms.BadgeFileName(platform);
         }
     }
 }

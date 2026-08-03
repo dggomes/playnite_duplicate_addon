@@ -11,6 +11,7 @@ connected to any of the following, nor to any of their subsidiaries or affiliate
 - **Microsoft Corporation** — Xbox, Xbox Cloud Gaming, Xbox Remote Play, Microsoft Edge, Windows
 - **Sony Interactive Entertainment** — PlayStation, PS Remote Play
 - **NVIDIA Corporation** — GeForce NOW
+- **Amazon.com, Inc.** — Amazon Luna
 - **Valve Corporation** — Steam, Steam Link
 - **GOG sp. z o.o.**, **Amazon**, **Epic Games**, or any other storefront or platform
 - **Better xCloud** and its authors
@@ -34,16 +35,18 @@ does not imply affiliation, sponsorship or endorsement.
 
 > **Read this before redistributing this project or publishing a fork.**
 
-`source/LibraryEntryDuplicator/Resources/` contains two badge images used to mark cloud-gaming
+`source/LibraryEntryDuplicator/Resources/` contains badge images used to mark cloud-gaming
 entries in a Playnite library:
 
-| File | Depicts |
-|---|---|
-| `XB_RemotePlay.png` | Xbox branding and logo |
-| `PS_RemotePlay.png` | PlayStation branding and logo |
+| File | Depicts | Rights holder |
+|---|---|---|
+| `XB_RemotePlay.png` | Xbox branding and logo | Microsoft Corporation |
+| `PS_RemotePlay.png` | PlayStation branding and logo | Sony Interactive Entertainment |
+| `GFN_RemotePlay.png` | GeForce NOW branding and logo | NVIDIA Corporation |
+| `LUNA_RemotePlay.png` | Amazon Luna branding and logo | Amazon.com, Inc. |
 
-These images incorporate **third-party trademarks and copyrighted logos owned by Microsoft
-Corporation and Sony Interactive Entertainment respectively**. They were not created by this
+These images incorporate **third-party trademarks and copyrighted logos owned by the
+respective companies above**. They were not created by this
 project's authors, and **they are not covered by this project's MIT licence**. The MIT licence
 in [`LICENSE`](LICENSE) applies to the **source code of this project only**.
 
