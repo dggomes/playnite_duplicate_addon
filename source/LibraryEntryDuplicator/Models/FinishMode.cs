@@ -16,10 +16,16 @@ namespace LibraryEntryDuplicator.Models
         /// </summary>
         PickMatches = 0,
 
-        /// <summary>Match on the entry's own name, unattended.</summary>
+        /// <summary>Match on the entry's own name, filling only what's empty.</summary>
         Automatic = 1,
 
+        /// <summary>
+        /// Match on the entry's own name and replace what's already there, so a stale cover or
+        /// description can be refreshed.
+        /// </summary>
+        Refresh = 2,
+
         /// <summary>Don't download metadata at all.</summary>
-        Skip = 2
+        Skip = 3
     }
 }

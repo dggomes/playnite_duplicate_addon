@@ -16,6 +16,20 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 First stable release. Verified end to end in a real Playnite library: entries created,
 metadata downloaded from IGDB, covers badged, platforms switched.
 
+`Download metadata and badge covers` **always asks which badge to apply**, offering to keep
+whatever is already recorded. It used to reuse the recorded platform silently when every
+selected entry agreed — which is exactly the case where someone is running it by hand to
+change their mind.
+
+It also gains **`Re-download everything`**, which replaces existing metadata rather than only
+filling gaps, so a stale cover or description can be refreshed. Providers still only overwrite
+a field when they actually return a value for it, so a failed lookup can't blank anything.
+
+**Badging now adds the `Remote Play` tag** if it isn't there, from every path — the finish
+chain, `Apply cover badges`, and `Switch badge platform`. Existing tags are kept and the entry
+is only written when something is genuinely missing. Previously tags were applied at creation
+only, so an entry badged later never got one.
+
 Targets **SDK 6.13** rather than 6.16 — the lowest that carries every API the add-on calls.
 Playnite hides a package whose required API version exceeds the host's SDK, silently and with
 no error, so building against the newest SDK locked out everyone on an older Playnite for no

@@ -28,6 +28,7 @@ namespace LibraryEntryDuplicator
         private readonly GameCloneService cloneService;
         private readonly IBadgeLedger badgeLedger;
         private readonly CoverBadgeService badgeService;
+        private readonly IReferenceResolver references;
 
         public override Guid Id { get; } = Guid.Parse("c8f78bcb-0f69-41fb-813b-e553a71f21f7");
 
@@ -36,9 +37,9 @@ namespace LibraryEntryDuplicator
             settings = new SettingsViewModel(this);
             Properties = new GenericPluginProperties { HasSettings = true };
 
+            references = new ReferenceService(api.Database);
             cloneService = new GameCloneService(
-                new PlayniteMediaStore(api.Database, logger),
-                new ReferenceService(api.Database));
+                new PlayniteMediaStore(api.Database, logger), references);
 
             var userData = GetPluginUserDataPath();
             badgeLedger = new BadgeLedger(Path.Combine(userData, "badge-ledger.json"), logger);
@@ -279,6 +280,35 @@ namespace LibraryEntryDuplicator
             return chosen is RemotePlayPlatform platform ? platform : RemotePlayPlatform.None;
         }
 
+        /// <summary>
+        /// Asks which badge to apply, offering to keep whatever is already recorded.
+        /// Returns null if the user cancelled.
+        /// </summary>
+        private RemotePlayPlatform? AskBadgePlatform(int count, RemotePlayPlatform recorded)
+        {
+            var subject = count == 1 ? "this entry" : $"these {count} entries";
+            var choices = PlatformChoices(includeNone: false);
+
+            if (recorded != RemotePlayPlatform.None)
+            {
+                choices.Insert(0, new Choice(
+                    $"Keep {RemotePlayPlatforms.DisplayName(recorded)}",
+                    recorded,
+                    "What these entries are already set to."));
+            }
+
+            choices.Add(new Choice("No badge", RemotePlayPlatform.None,
+                "Leave covers unbadged. Existing badges stay as they are."));
+
+            var chosen = ChoiceWindow.Show(
+                PlayniteApi.Dialogs,
+                DialogCaption,
+                $"Which cover badge should {subject} get?",
+                choices);
+
+            return chosen is RemotePlayPlatform platform ? platform : (RemotePlayPlatform?)null;
+        }
+
         // --------------------------------------------------------------- post-creation chain
 
         /// <summary>
@@ -327,7 +357,8 @@ namespace LibraryEntryDuplicator
             RemotePlayPlatform platform,
             bool wantMetadata,
             bool wantBadges,
-            string progressTitle)
+            string progressTitle,
+            bool refreshAll = false)
         {
             var summary = new PostCreationSummary();
             if (ids == null || ids.Count == 0 || (!wantMetadata && !wantBadges))
@@ -365,7 +396,8 @@ namespace LibraryEntryDuplicator
                             }
 
                             args.Text = $"Downloading metadata for {game.Name}...";
-                            var outcome = metadataService.Download(game, args.CancelToken);
+                            var outcome = metadataService.Download(
+                                game, args.CancelToken, searchName: null, refreshAll: refreshAll);
                             summary.Metadata.Add(outcome);
                             logger.Info(
                                 $"Metadata for \"{game.Name}\": {outcome.Status}" +
@@ -400,7 +432,13 @@ namespace LibraryEntryDuplicator
                         args.Text = $"Applying badge to {game.Name}...";
                         try
                         {
-                            summary.Badges.Add(badgeService.Apply(game, platform, false));
+                            var badged = badgeService.Apply(game, platform, false);
+                            summary.Badges.Add(badged);
+
+                            if (badged.Status == BadgeStatus.Badged)
+                            {
+                                AddBadgeTags(id, badgeLedger.Get(id)?.Platform ?? platform);
+                            }
                         }
                         catch (Exception ex)
                         {
@@ -449,14 +487,23 @@ namespace LibraryEntryDuplicator
                 return;
             }
 
-            var mode = AskFinishMode(games.Count, includeSkip: false);
+            var mode = AskFinishMode(games.Count, includeSkip: true);
             if (mode == null)
             {
                 return;
             }
 
-            var platform = ResolvePlatform(games, askIfUnknown: true);
-            var summary = Finish(games, mode.Value, platform);
+            // Always ask here, unlike the creation path where the dialog already captured a
+            // per-row choice. Running this by hand is usually how someone changes their mind,
+            // so silently reusing what's on record takes away the one control they came for.
+            var recorded = ResolvePlatform(games, askIfUnknown: false);
+            var platform = AskBadgePlatform(games.Count, recorded);
+            if (platform == null)
+            {
+                return;
+            }
+
+            var summary = Finish(games, mode.Value, platform.Value);
 
             var message = new StringBuilder();
             message.AppendLine($"Finished {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.");
@@ -487,13 +534,16 @@ namespace LibraryEntryDuplicator
                     "Open Playnite's game editor for each entry, where Download Metadata lets " +
                     "you search and choose from a list of results."),
                 new Choice("Use entry names", FinishMode.Automatic,
-                    "Match automatically on each entry's own name.")
+                    "Match automatically on each entry's own name, filling only what's empty."),
+                new Choice("Re-download everything", FinishMode.Refresh,
+                    "Match on the entry names and replace what's already there — use this to " +
+                    "refresh a stale cover or description.")
             };
 
             if (includeSkip)
             {
                 choices.Add(new Choice("Skip metadata", FinishMode.Skip,
-                    "Leave the entries as they are."));
+                    "Badges and tags only — leave the metadata alone."));
             }
 
             var chosen = ChoiceWindow.Show(
@@ -552,7 +602,8 @@ namespace LibraryEntryDuplicator
                 platform,
                 // The editor path has just done the metadata by hand; re-running it would only
                 // fill gaps the user chose to leave.
-                wantMetadata: mode == FinishMode.Automatic,
+                wantMetadata: mode == FinishMode.Automatic || mode == FinishMode.Refresh,
+                refreshAll: mode == FinishMode.Refresh,
                 wantBadges: platform != RemotePlayPlatform.None || anyRecorded,
                 progressTitle: $"Finishing {targets.Count} entr{(targets.Count == 1 ? "y" : "ies")}...");
         }
@@ -666,7 +717,13 @@ namespace LibraryEntryDuplicator
                             else
                             {
                                 badgeLedger.SetPlatform(game.Id, target);
-                                outcomes.Add(badgeService.Apply(game, target, regenerate: true));
+                                var badged = badgeService.Apply(game, target, regenerate: true);
+                                outcomes.Add(badged);
+
+                                if (badged.Status == BadgeStatus.Badged)
+                                {
+                                    AddBadgeTags(game.Id, target);
+                                }
                             }
                         }
                         catch (Exception ex)
@@ -775,7 +832,13 @@ namespace LibraryEntryDuplicator
 
                         try
                         {
-                            outcomes.Add(badgeService.Apply(game, fallback, regenerate));
+                            var badged = badgeService.Apply(game, fallback, regenerate);
+                            outcomes.Add(badged);
+
+                            if (badged.Status == BadgeStatus.Badged)
+                            {
+                                AddBadgeTags(game.Id, badgeLedger.Get(game.Id)?.Platform ?? fallback);
+                            }
                         }
                         catch (Exception ex)
                         {
@@ -1012,6 +1075,67 @@ namespace LibraryEntryDuplicator
             var entryRules = rules.Clone();
             entryRules.AddTags.AddRange(missing);
             return entryRules;
+        }
+
+        /// <summary>
+        /// Ensures a badged entry carries its Remote Play tags.
+        /// </summary>
+        /// <remarks>
+        /// Additive: existing tags are kept, and the entry is only written if something is
+        /// genuinely missing. Runs after badging rather than during creation, so entries badged
+        /// later — or switched between services — pick the tags up too, instead of only the
+        /// ones that happened to be tagged when they were made.
+        ///
+        /// Writes to a copy, never the instance the database handed out. See sdk-notes.
+        /// </remarks>
+        private void AddBadgeTags(Guid gameId, RemotePlayPlatform platform)
+        {
+            if (platform == RemotePlayPlatform.None)
+            {
+                return;
+            }
+
+            var names = CopyRules.ParseTags(settings.Settings.RemotePlayTag);
+            if (settings.Settings.TagWithPlatformName)
+            {
+                names.Add($"{RemotePlayPlatforms.DisplayName(platform)} Remote Play");
+            }
+
+            if (names.Count == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                var game = PlayniteApi.Database.Games.Get(gameId);
+                if (game == null)
+                {
+                    return;
+                }
+
+                var existing = game.TagIds ?? new List<Guid>();
+                var missing = names
+                    .Select(n => references.EnsureTag(n))
+                    .Where(id => id != Guid.Empty && !existing.Contains(id))
+                    .Distinct()
+                    .ToList();
+
+                if (missing.Count == 0)
+                {
+                    return;
+                }
+
+                var update = game.GetCopy();
+                update.TagIds = new List<Guid>(existing);
+                update.TagIds.AddRange(missing);
+                PlayniteApi.Database.Games.Update(update);
+            }
+            catch (Exception ex)
+            {
+                // A missing tag shouldn't cost the badge that was just applied successfully.
+                logger.Error(ex, $"Could not tag game {gameId}.");
+            }
         }
 
         // ------------------------------------------------------------------------ results
