@@ -1,0 +1,12 @@
+Id: RemotePlayDuplicator_8133c73f-d33b-4dab-9fb3-c72d520f9856
+Name: Remote Play Duplicator
+Author: Daniel Gomes
+Version: 0.1.0
+Module: RemotePlayDuplicator.dll
+Type: GenericPlugin
+Icon: icon.png
+Links:
+  - Name: GitHub
+    Url: https://github.com/dggomes/playnite_duplicate_addon
+  - Name: Changelog
+    Url: https://github.com/dggomes/playnite_duplicate_addon/blob/main/CHANGELOG.md

@@ -58,6 +58,16 @@ Alternative if you ever need a true deep clone: `Playnite.SDK.Data.Serialization
 (JSON round-trip). There is no `Game.GetClone()`. Don't confuse this with
 `IItemCollection<T>.GetClone()`, which returns a copy of the *whole collection*.
 
+**A `Game`'s collection properties default to `null`, not empty.** `GameActions`, `Links`,
+`Roms`, `TagIds`, `GenreIds` and friends are all null on a freshly constructed `Game`, so any
+code touching them needs a null guard. `GetCopy()` handles nulls fine and preserves them.
+Verified by constructing a `Game` and reading the properties back.
+
+Everything in this section was confirmed empirically, not just read from source: the SDK's
+model types are plain POCOs and load on .NET 8, so you can probe them from a scratch console
+app on any platform. That's also why the test project targets net8.0 — see
+[`development.md`](development.md#testing).
+
 ### 2. `Add` returns `void`
 
 `IItemCollection<TItem> : IItemCollection, ICollection<TItem>`, so `Add(Game)` inherits
@@ -261,11 +271,14 @@ The generated `GenericPlugin` template can't build on macOS or Linux: it's a leg
 markup compilation for .NET Framework WPF needs `PresentationBuildTasks` /
 `Microsoft.WinFX.targets`, which ship only with the Windows targeting pack.
 
-There is a narrow cross-platform *compile* path — SDK-style csproj targeting `net462`,
-`PackageReference Microsoft.NETFramework.ReferenceAssemblies`, and **zero XAML** (that package
-ships reference assemblies for `PresentationCore`, `PresentationFramework`, `WindowsBase`, and
-`System.Xaml`, so referencing WPF types compiles fine). It's untested here and you still can't
-*run* anything without Windows. See [`development.md`](development.md).
+**This project therefore doesn't use the Toolbox template.** It's an SDK-style csproj targeting
+`net462` with `PackageReference Microsoft.NETFramework.ReferenceAssemblies` and **zero XAML** —
+that package ships reference assemblies for `PresentationCore`, `PresentationFramework`,
+`WindowsBase` and `System.Xaml`, so referencing WPF types compiles fine anywhere. Confirmed
+working: `dotnet build -c Release` produces a loadable net462 assembly on macOS ARM.
+
+You still can't *run* Playnite without Windows, and `Toolbox.exe pack` is still Windows-only.
+See [`development.md`](development.md).
 
 Playnite's docs recommend Visual Studio or Rider and explicitly warn off VS Code, whose C#
 tooling only handles .NET 5+.

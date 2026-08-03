@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using Playnite.SDK;
+using Playnite.SDK.Plugins;
+
+namespace RemotePlayDuplicator.Models
+{
+    /// <summary>
+    /// Persisted plugin settings.
+    /// </summary>
+    public class RemotePlayDuplicatorSettings
+    {
+        public CopyRules SingleDuplicateDefaults { get; set; } = CopyRules.SingleDuplicateDefaults();
+
+        public CopyRules BulkRemoteDefaults { get; set; } = CopyRules.BulkRemoteDefaults();
+
+        /// <summary>Warn before creating a game whose name already exists in the library.</summary>
+        public bool WarnWhenNameExists { get; set; } = true;
+
+        /// <summary>Select the created entries in library view once a run finishes.</summary>
+        public bool SelectCreatedGames { get; set; } = true;
+
+        public RemotePlayDuplicatorSettings Copy()
+        {
+            return new RemotePlayDuplicatorSettings
+            {
+                SingleDuplicateDefaults = SingleDuplicateDefaults?.Clone(),
+                BulkRemoteDefaults = BulkRemoteDefaults?.Clone(),
+                WarnWhenNameExists = WarnWhenNameExists,
+                SelectCreatedGames = SelectCreatedGames
+            };
+        }
+    }
+
+    /// <summary>
+    /// Settings view model. Playnite calls Begin/End/CancelEdit around the settings UI.
+    /// </summary>
+    public class SettingsViewModel : ObservableObject, ISettings
+    {
+        private readonly Plugin plugin;
+        private RemotePlayDuplicatorSettings editing;
+
+        private RemotePlayDuplicatorSettings settings;
+        public RemotePlayDuplicatorSettings Settings
+        {
+            get { return settings; }
+            set
+            {
+                settings = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public SettingsViewModel(Plugin plugin)
+        {
+            this.plugin = plugin;
+            Settings = plugin.LoadPluginSettings<RemotePlayDuplicatorSettings>()
+                       ?? new RemotePlayDuplicatorSettings();
+        }
+
+        public void BeginEdit()
+        {
+            // A snapshot, not a reference — the settings view mutates the live object in
+            // place, so holding a reference here would make Cancel a no-op.
+            editing = Settings.Copy();
+        }
+
+        public void CancelEdit()
+        {
+            Settings = editing;
+        }
+
+        public void EndEdit()
+        {
+            plugin.SavePluginSettings(Settings);
+        }
+
+        public bool VerifySettings(out List<string> errors)
+        {
+            errors = new List<string>();
+            return true;
+        }
+    }
+}
