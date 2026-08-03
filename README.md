@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.6.1 preview.** Builds clean with 133 passing unit tests. Being actively tested
+> **Status: v0.7.0 preview.** Builds clean with 138 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -53,6 +53,7 @@ Right-click a game
     ├── Create multiple copies...
     ├── Download metadata and badge covers
     ├── Apply cover badges
+    ├── Switch badge platform...
     └── Advanced
         └── Regenerate cover badges
 ```
@@ -136,6 +137,10 @@ Remote Play badge into the bottom-right of a downloaded cover, so streamed entri
 visually distinct from installed ones.
 
 Pick a platform per row when creating, or select entries later and choose `Apply cover badges`.
+
+**`Switch badge platform...`** changes entries between Xbox and PlayStation, or removes the
+badge and restores the original cover. Switching always composites from the preserved unbadged
+original, so it *replaces* the badge rather than stacking a second one on top.
 
 Badged entries are automatically tagged **`Remote Play`**, so they're easy to filter. The tag
 name is configurable in settings and blank disables it; an optional second tag names the

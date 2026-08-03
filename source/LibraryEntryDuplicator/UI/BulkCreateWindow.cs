@@ -17,6 +17,9 @@ namespace LibraryEntryDuplicator.UI
         public List<DuplicateEntry> Entries { get; set; } = new List<DuplicateEntry>();
 
         public CopyRules Rules { get; set; }
+
+        /// <summary>How metadata should be matched once the entries exist.</summary>
+        public FinishMode Finish { get; set; } = FinishMode.PickMatches;
     }
 
     /// <summary>
@@ -39,7 +42,11 @@ namespace LibraryEntryDuplicator.UI
             public Grid Container;
         }
 
-        public static BulkCreateRequest Show(IDialogsFactory dialogs, string templateName, CopyRules defaults)
+        public static BulkCreateRequest Show(
+            IDialogsFactory dialogs,
+            string templateName,
+            CopyRules defaults,
+            FinishMode defaultFinish)
         {
             var rules = defaults.Clone();
 
@@ -204,6 +211,13 @@ namespace LibraryEntryDuplicator.UI
 
             var tagBox = new TextBox { Text = rules.AddTag ?? string.Empty };
 
+            var finishCombo = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
+            finishCombo.Items.Add("Pick each match \u2014 open Playnite's editor to choose from search results");
+            finishCombo.Items.Add("Correct each title \u2014 type the exact title to search for");
+            finishCombo.Items.Add("Match automatically on the names above");
+            finishCombo.Items.Add("Don't download metadata");
+            finishCombo.SelectedIndex = (int)defaultFinish;
+
             var actionsCheck = Check("Copy launch actions", rules.CopyLaunchActions);
             var contextCheck = Check("Copy install directory and install state", rules.CopyLaunchContext);
             var scriptsCheck = Check("Copy scripts", rules.CopyScripts);
@@ -230,6 +244,8 @@ namespace LibraryEntryDuplicator.UI
             options.Children.Add(mediaCombo);
             options.Children.Add(Header("Add tag to every entry (blank for none)"));
             options.Children.Add(tagBox);
+            options.Children.Add(Header("After creating"));
+            options.Children.Add(finishCombo);
 
             // --------------------------------------------------------------------- buttons
 
@@ -331,7 +347,12 @@ namespace LibraryEntryDuplicator.UI
                 rules.Media = IndexToMediaMode(mediaCombo.SelectedIndex);
                 rules.AddTag = tagBox.Text;
 
-                result = new BulkCreateRequest { Entries = entries, Rules = rules };
+                result = new BulkCreateRequest
+                {
+                    Entries = entries,
+                    Rules = rules,
+                    Finish = (FinishMode)Math.Max(0, finishCombo.SelectedIndex)
+                };
                 window.Close();
             };
 

@@ -109,6 +109,13 @@ namespace LibraryEntryDuplicator
 
             yield return new GameMenuItem
             {
+                Description = "Switch badge platform...",
+                MenuSection = MenuSection,
+                Action = a => SafeRun(() => SwitchBadge(a.Games))
+            };
+
+            yield return new GameMenuItem
+            {
                 Description = "Regenerate cover badges",
                 MenuSection = MenuSection + "|Advanced",
                 Action = a => SafeRun(() => ApplyBadges(a.Games, regenerate: true))
@@ -147,7 +154,7 @@ namespace LibraryEntryDuplicator
                     t, new DuplicateEntry(t.Name + " (Copy)"))).ToList(),
                 rules,
                 null);
-            ReportResult(result, RunPostCreation(result, rules));
+            ReportResult(result, RunPostCreation(result, rules, DefaultFinishMode()));
         }
 
         /// <summary>
@@ -251,7 +258,11 @@ namespace LibraryEntryDuplicator
 
             if (result != null)
             {
-                ReportResult(result, RunPostCreation(result, rules));
+                var mode = settings.Settings.AutoDownloadMetadata
+                    ? AskFinishMode(result.CreatedCount, includeSkip: true) ?? FinishMode.Skip
+                    : FinishMode.Skip;
+
+                ReportResult(result, RunPostCreation(result, rules, mode));
             }
         }
 
@@ -260,7 +271,8 @@ namespace LibraryEntryDuplicator
         private void BulkCreate(Game template)
         {
             var defaults = settings.Settings.DistinctEntryDefaults ?? CopyRules.DistinctEntryDefaults();
-            var request = BulkCreateWindow.Show(PlayniteApi.Dialogs, template.Name, defaults);
+            var request = BulkCreateWindow.Show(
+                PlayniteApi.Dialogs, template.Name, defaults, DefaultFinishMode());
             if (request == null)
             {
                 return;
@@ -314,7 +326,7 @@ namespace LibraryEntryDuplicator
             }
 
             result.ExistingInLibraryCount = existingCount;
-            ReportResult(result, RunPostCreation(result, request.Rules));
+            ReportResult(result, RunPostCreation(result, request.Rules, request.Finish));
         }
 
         private bool ConfirmExisting(int total, int existingCount)
@@ -396,25 +408,27 @@ namespace LibraryEntryDuplicator
         /// only exists once metadata has been downloaded. Games are re-read from the database
         /// between the two phases so the badge step sees the cover the metadata step just set.
         /// </remarks>
-        private PostCreationSummary RunPostCreation(BulkCreateResult result, CopyRules rules)
+        private PostCreationSummary RunPostCreation(BulkCreateResult result, CopyRules rules, FinishMode mode)
         {
-            if (result == null || result.CreatedCount == 0)
+            if (result == null || result.CreatedCount == 0 || mode == FinishMode.Skip)
+            {
+                return new PostCreationSummary();
+            }
+
+            var games = result.CreatedIds
+                .Select(id => PlayniteApi.Database.Games.Get(id))
+                .Where(g => g != null)
+                .ToList();
+
+            if (games.Count == 0)
             {
                 return new PostCreationSummary();
             }
 
             // Badge platforms are per entry, recorded in the ledger as each clone was added.
-            // Passing None here makes the badge service read each game's own choice, so a
-            // batch mixing Xbox and PlayStation rows badges correctly.
-            var anyBadged = result.CreatedIds.Any(
-                id => (badgeLedger.Get(id)?.Platform ?? RemotePlayPlatform.None) != RemotePlayPlatform.None);
-
-            return RunFinishing(
-                result.CreatedIds,
-                RemotePlayPlatform.None,
-                settings.Settings.AutoDownloadMetadata,
-                settings.Settings.AutoApplyBadges && anyBadged,
-                "Finishing created entries...");
+            // Passing None makes the badge service read each game's own choice, so a batch
+            // mixing Xbox and PlayStation rows badges correctly.
+            return Finish(games, mode, RemotePlayPlatform.None);
         }
 
         /// <summary>
@@ -556,37 +570,100 @@ namespace LibraryEntryDuplicator
                 return;
             }
 
-            const string modeAuto = "auto";
-            const string modeTitled = "titled";
-            const string modePick = "pick";
-
-            var mode = (string)ChoiceWindow.Show(
-                PlayniteApi.Dialogs,
-                DialogCaption,
-                $"Finish {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}. How should they be matched?",
-                new List<Choice>
-                {
-                    new Choice("Use entry names", modeAuto,
-                        "Match automatically on each entry's own name."),
-                    new Choice("Correct each title", modeTitled,
-                        "Give the exact official title to search for. Fixes an ambiguous name " +
-                        "landing on the wrong game. The entry keeps its own name."),
-                    new Choice("Pick each match", modePick,
-                        "Open Playnite's game editor for each entry, where Download Metadata " +
-                        "lets you search and choose from a list of results.")
-                });
-
+            var mode = AskFinishMode(games.Count, includeSkip: false);
             if (mode == null)
             {
                 return;
             }
 
+            var platform = ResolvePlatform(games, askIfUnknown: true);
+            var summary = Finish(games, mode.Value, platform);
+
+            var message = new StringBuilder();
+            message.AppendLine($"Finished {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.");
+            AppendPostCreation(message, summary);
+            PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
+        }
+
+        /// <summary>
+        /// The finish mode the dialogs start on, honouring the "download metadata
+        /// automatically" setting.
+        /// </summary>
+        private FinishMode DefaultFinishMode()
+        {
+            return settings.Settings.AutoDownloadMetadata
+                ? settings.Settings.DefaultFinishMode
+                : FinishMode.Skip;
+        }
+
+        /// <summary>
+        /// Asks how metadata should be matched. Picking by hand is offered first because it's
+        /// the only mode that can't land on the wrong game.
+        /// </summary>
+        private FinishMode? AskFinishMode(int count, bool includeSkip)
+        {
+            var choices = new List<Choice>
+            {
+                new Choice("Pick each match", FinishMode.PickMatches,
+                    "Open Playnite's game editor for each entry, where Download Metadata lets " +
+                    "you search and choose from a list of results."),
+                new Choice("Correct each title", FinishMode.CorrectTitles,
+                    "Give the exact official title to search for. Fixes an ambiguous name " +
+                    "landing on the wrong game. The entry keeps its own name."),
+                new Choice("Use entry names", FinishMode.Automatic,
+                    "Match automatically on each entry's own name.")
+            };
+
+            if (includeSkip)
+            {
+                choices.Add(new Choice("Skip metadata", FinishMode.Skip,
+                    "Leave the entries as they are."));
+            }
+
+            var chosen = ChoiceWindow.Show(
+                PlayniteApi.Dialogs,
+                DialogCaption,
+                $"Finish {count} entr{(count == 1 ? "y" : "ies")}. How should they be matched?",
+                choices);
+
+            return chosen is FinishMode mode ? mode : (FinishMode?)null;
+        }
+
+        /// <summary>
+        /// The badge platform for a set of entries: whatever they already share, or a fresh
+        /// choice when they don't agree.
+        /// </summary>
+        private RemotePlayPlatform ResolvePlatform(List<Game> games, bool askIfUnknown)
+        {
+            var recorded = games
+                .Select(g => badgeLedger.Get(g.Id)?.Platform ?? RemotePlayPlatform.None)
+                .ToList();
+
+            if (recorded.Count > 0 &&
+                recorded.All(p => p != RemotePlayPlatform.None) &&
+                recorded.Distinct().Count() == 1)
+            {
+                return recorded[0];
+            }
+
+            return askIfUnknown ? AskBadgePlatform(games.Count) : RemotePlayPlatform.None;
+        }
+
+        /// <summary>
+        /// Downloads metadata in the chosen way, then badges covers.
+        /// </summary>
+        /// <remarks>
+        /// The interactive parts — title prompts, the editor — all run here on the UI thread
+        /// before any background work starts, so nothing slow is ever holding the UI while a
+        /// dialog is open.
+        /// </remarks>
+        private PostCreationSummary Finish(List<Game> games, FinishMode mode, RemotePlayPlatform platform)
+        {
             var targets = games;
             var searchNames = new Dictionary<Guid, string>();
 
-            if (mode == modeTitled)
+            if (mode == FinishMode.CorrectTitles)
             {
-                // Collected up front on the UI thread, with nothing slow running behind them.
                 for (var i = 0; i < games.Count; i++)
                 {
                     var prompt = PlayniteApi.Dialogs.SelectString(
@@ -600,56 +677,30 @@ namespace LibraryEntryDuplicator
                     }
                 }
 
-                if (searchNames.Count == 0)
-                {
-                    return;
-                }
-
                 targets = games.Where(g => searchNames.ContainsKey(g.Id)).ToList();
             }
-            else if (mode == modePick)
+            else if (mode == FinishMode.PickMatches)
             {
                 targets = OpenEditorForEach(games);
-                if (targets.Count == 0)
-                {
-                    return;
-                }
             }
 
-            // Badging is opt-in, so only ask when nothing is already recorded.
-            var recorded = targets
-                .Select(g => badgeLedger.Get(g.Id)?.Platform ?? RemotePlayPlatform.None)
-                .ToList();
+            if (targets.Count == 0)
+            {
+                return new PostCreationSummary();
+            }
 
-            var platform = recorded.Count > 0 &&
-                           recorded.All(p => p != RemotePlayPlatform.None) &&
-                           recorded.Distinct().Count() == 1
-                ? recorded[0]
-                : AskBadgePlatform(targets.Count);
+            var anyRecorded = targets.Any(
+                g => (badgeLedger.Get(g.Id)?.Platform ?? RemotePlayPlatform.None) != RemotePlayPlatform.None);
 
-            var summary = RunFinishing(
+            return RunFinishing(
                 targets.Select(g => g.Id).ToList(),
                 platform,
                 // The editor path has just done the metadata by hand; re-running it would only
                 // fill gaps the user chose to leave.
-                wantMetadata: mode != modePick,
-                wantBadges: platform != RemotePlayPlatform.None ||
-                            recorded.Any(p => p != RemotePlayPlatform.None),
+                wantMetadata: mode == FinishMode.Automatic || mode == FinishMode.CorrectTitles,
+                wantBadges: platform != RemotePlayPlatform.None || anyRecorded,
                 progressTitle: $"Finishing {targets.Count} entr{(targets.Count == 1 ? "y" : "ies")}...",
                 searchNames: searchNames);
-
-            var message = new StringBuilder();
-            message.AppendLine($"Finished {targets.Count} selected entr{(targets.Count == 1 ? "y" : "ies")}.");
-            AppendPostCreation(message, summary);
-
-            if (mode != modePick && summary.Metadata.Any(m => m.Status == MetadataStatus.NothingFound))
-            {
-                message.AppendLine();
-                message.Append(
-                    "For anything still unmatched, re-run this and choose \"Pick each match\".");
-            }
-
-            PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
         }
 
         /// <summary>
@@ -704,6 +755,126 @@ namespace LibraryEntryDuplicator
 
 
         // ------------------------------------------------------------------- cover badges
+
+        /// <summary>
+        /// Changes which Remote Play badge entries carry, or takes the badge off entirely.
+        /// </summary>
+        /// <remarks>
+        /// Always composites from the preserved unbadged original rather than the current
+        /// cover, so switching Xbox to PlayStation replaces the badge instead of stacking a
+        /// second one on top. Removing puts the original cover back.
+        /// </remarks>
+        private void SwitchBadge(List<Game> games)
+        {
+            if (games == null || games.Count == 0)
+            {
+                return;
+            }
+
+            var chosen = ChoiceWindow.Show(
+                PlayniteApi.Dialogs,
+                DialogCaption,
+                $"Which badge should {(games.Count == 1 ? "this entry" : $"these {games.Count} entries")} carry?",
+                new List<Choice>
+                {
+                    new Choice("Xbox", RemotePlayPlatform.Xbox),
+                    new Choice("PlayStation", RemotePlayPlatform.PlayStation),
+                    new Choice("Remove the badge", RemotePlayPlatform.None,
+                        "Restore the original unbadged cover.")
+                });
+
+            if (chosen == null)
+            {
+                return;
+            }
+
+            var target = (RemotePlayPlatform)chosen;
+            badgeService.FitPolicy = settings.Settings.BadgeFitPolicy;
+
+            var outcomes = new List<BadgeOutcome>();
+            var progress = PlayniteApi.Dialogs.ActivateGlobalProgress(
+                args =>
+                {
+                    args.ProgressMaxValue = games.Count;
+                    for (var i = 0; i < games.Count; i++)
+                    {
+                        if (args.CancelToken.IsCancellationRequested)
+                        {
+                            break;
+                        }
+
+                        var game = PlayniteApi.Database.Games.Get(games[i].Id) ?? games[i];
+                        args.Text = target == RemotePlayPlatform.None
+                            ? $"Removing badge from {game.Name}..."
+                            : $"Switching {game.Name} to {target}...";
+
+                        try
+                        {
+                            if (target == RemotePlayPlatform.None)
+                            {
+                                outcomes.Add(badgeService.Remove(game));
+                            }
+                            else
+                            {
+                                badgeLedger.SetPlatform(game.Id, target);
+                                outcomes.Add(badgeService.Apply(game, target, regenerate: true));
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.Error(ex, $"Switching the badge on \"{game.Name}\" failed.");
+                            outcomes.Add(new BadgeOutcome
+                            {
+                                GameId = game.Id,
+                                GameName = game.Name,
+                                Status = BadgeStatus.Failed,
+                                Detail = ex.Message
+                            });
+                        }
+
+                        args.CurrentProgressValue = i + 1;
+                    }
+                },
+                new GlobalProgressOptions($"Updating {games.Count} badge(s)...", true)
+                {
+                    IsIndeterminate = false
+                });
+
+            if (progress.Error != null)
+            {
+                logger.Error(progress.Error, "Badge switch failed.");
+                PlayniteApi.Dialogs.ShowErrorMessage(
+                    "Switching badges failed:\n\n" + progress.Error.Message, DialogCaption);
+                return;
+            }
+
+            var changed = outcomes.Count(o => o.Status == BadgeStatus.Badged);
+            var message = new StringBuilder();
+            message.AppendLine(target == RemotePlayPlatform.None
+                ? $"Removed the badge from {changed} of {outcomes.Count} entr{(outcomes.Count == 1 ? "y" : "ies")}."
+                : $"Switched {changed} of {outcomes.Count} entr{(outcomes.Count == 1 ? "y" : "ies")} to {target}.");
+
+            foreach (var group in outcomes.Where(o => o.Status != BadgeStatus.Badged).GroupBy(o => o.Status))
+            {
+                message.AppendLine();
+                message.AppendLine($"{DescribeSkip(group.Key)}: {group.Count()}");
+                foreach (var item in group.Take(4))
+                {
+                    message.AppendLine($"  {item.GameName} \u2014 {item.Detail}");
+                }
+            }
+
+            if (outcomes.Any(o => o.Status == BadgeStatus.Failed &&
+                                  (o.Detail ?? string.Empty).Contains("no longer available")))
+            {
+                message.AppendLine();
+                message.Append(
+                    "Entries badged before the original cover was preserved can't be switched. " +
+                    "Clear the cover and re-run Download metadata and badge covers.");
+            }
+
+            PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
+        }
 
         /// <summary>
         /// Composites Remote Play badges onto the selected games' covers.

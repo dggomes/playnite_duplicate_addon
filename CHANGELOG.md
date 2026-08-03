@@ -8,6 +8,26 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.7.0] — 2026-08-03
+
+### Changed
+
+- **`Pick each match` is now the first and default option** everywhere it's offered. It's the
+  only mode that can't land on the wrong game.
+
+### Added
+
+- **Matching mode is now offered at creation time**, not just afterwards. `Create multiple
+  copies...` has an *After creating* selector, and `Duplicate entry...` asks once the names are
+  in — so you can pick matches by hand without creating first and running a second command.
+  All three paths share one pipeline, so they behave identically.
+- **`Switch badge platform...`** — change entries between Xbox and PlayStation, or remove the
+  badge entirely and restore the original cover.
+
+  Switching always composites from the preserved unbadged original rather than the current
+  cover, so Xbox → PlayStation *replaces* the badge instead of stacking a second one on top.
+  Entries badged before that original was preserved can't be switched, and say so.
+
 ## [0.6.1] — 2026-08-03
 
 ### Fixed
@@ -241,6 +261,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.7.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.0
 [0.6.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.1
 [0.6.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.6.0
 [0.5.2]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.5.2
