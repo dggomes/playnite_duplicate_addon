@@ -1,0 +1,1 @@
+# playnite_duplicate_addon
