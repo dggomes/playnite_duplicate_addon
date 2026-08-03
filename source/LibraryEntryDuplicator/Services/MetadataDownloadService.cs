@@ -65,12 +65,19 @@ namespace LibraryEntryDuplicator.Services
                 return outcome;
             }
 
+            // Mutate a detached copy, never the instance the database handed out. That
+            // instance is the one Playnite's UI is data-bound to, and writing to it from a
+            // background thread raises PropertyChanged across threads — which corrupts the
+            // library view's ListCollectionView and crashes on the next click. Playnite's own
+            // downloader clones for exactly this reason.
+            var target = game.GetCopy();
+
             try
             {
                 // Providers only read Name, release year and library ids off the request, so a
                 // proxy lets the user search under a corrected title while the results still
                 // land on the real game — and it can't be mutated by a misbehaving provider.
-                var requestGame = game;
+                var requestGame = target;
                 if (!string.IsNullOrWhiteSpace(searchName) &&
                     !string.Equals(searchName.Trim(), game.Name, StringComparison.Ordinal))
                 {
@@ -85,7 +92,7 @@ namespace LibraryEntryDuplicator.Services
                         break;
                     }
 
-                    var filled = PullFrom(source, game, requestGame, wanted, cancelToken);
+                    var filled = PullFrom(source, target, requestGame, wanted, cancelToken);
                     if (filled.Count > 0)
                     {
                         outcome.FieldsSet.AddRange(filled);
@@ -102,7 +109,7 @@ namespace LibraryEntryDuplicator.Services
                     return outcome;
                 }
 
-                gateway.UpdateGame(game);
+                gateway.UpdateGame(target);
                 outcome.Status = MetadataStatus.Updated;
                 return outcome;
             }

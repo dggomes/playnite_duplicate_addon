@@ -237,6 +237,36 @@ foreach (var plugin in PlayniteApi.Addons.Plugins.OfType<MetadataPlugin>())
   InstallSize=18`
 - `MetadataFile` — `Path` (local path *or* URL), `Content` (bytes), `FileName`, `HasContent`
 
+### Never mutate the `Game` the database hands you
+
+`Database.Games.Get(id)` returns **the live instance Playnite's UI is data-bound to**. `Game`
+raises `PropertyChanged`, so setting a property on it from a background thread — which is where
+`ActivateGlobalProgress` runs your action — fires change notifications across threads into a
+bound `ListCollectionView`. The view's internal index goes stale, and Playnite then dies on the
+next mouse click in the library with:
+
+```
+System.ArgumentOutOfRangeException: Index was out of range
+   at System.Windows.Data.ListCollectionView.InternalItemAt(Int32 index)
+   at System.Windows.Controls.ListBox.MakeAnchorSelection(...)
+   at System.Windows.Controls.ListBoxItem.OnMouseLeftButtonDown(...)
+```
+
+The crash carries no frames from your assembly and can land tens of seconds after your code
+finished, which makes it easy to misattribute.
+
+Always write to a copy:
+
+```csharp
+var update = api.Database.Games.Get(id).GetCopy();
+update.CoverImage = newPath;
+api.Database.Games.Update(update);
+```
+
+Playnite's own `MetadataDownloader` does exactly this, with the comment *"We need to get new
+instance from DB in case game got edited or deleted"* (`MetadataDownloader.cs`). `Update()`
+marshals properly; direct property writes do not.
+
 ### Never use interactive mode from a plugin
 
 `MetadataRequestOptions(game, backgroundDownload)` takes a flag, and `false` sounds

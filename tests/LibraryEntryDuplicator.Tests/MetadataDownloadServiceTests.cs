@@ -108,7 +108,13 @@ namespace LibraryEntryDuplicator.Tests
                 return list.Select(_ => Guid.NewGuid()).ToList();
             }
 
-            public void UpdateGame(Game game) => UpdateCalls++;
+            public Game Updated { get; private set; }
+
+            public void UpdateGame(Game game)
+            {
+                UpdateCalls++;
+                Updated = game;
+            }
         }
 
         private readonly FakeGateway gateway = new FakeGateway();
@@ -132,7 +138,7 @@ namespace LibraryEntryDuplicator.Tests
             var outcome = Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
 
             Assert.Equal(MetadataStatus.Updated, outcome.Status);
-            Assert.Equal("A shooter.", game.Description);
+            Assert.Equal("A shooter.", gateway.Updated.Description);
             Assert.Contains(MetadataField.Description, outcome.FieldsSet);
             Assert.Equal("IGDB", outcome.Source);
             Assert.Equal(1, gateway.UpdateCalls);
@@ -148,7 +154,7 @@ namespace LibraryEntryDuplicator.Tests
             Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
 
             Assert.Equal(game.Id, Assert.Single(gateway.ImageOwners));
-            Assert.Contains(game.Id.ToString("N"), game.CoverImage);
+            Assert.Contains(game.Id.ToString("N"), gateway.Updated.CoverImage);
         }
 
         [Fact]
@@ -163,7 +169,7 @@ namespace LibraryEntryDuplicator.Tests
 
             Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
 
-            Assert.Equal(2, game.GenreIds.Count);
+            Assert.Equal(2, gateway.Updated.GenreIds.Count);
             Assert.Contains(gateway.Resolved, r => r.Key == MetadataCollection.Genres && r.Value == 2);
         }
 
@@ -177,8 +183,8 @@ namespace LibraryEntryDuplicator.Tests
 
             Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
 
-            Assert.Equal(new ReleaseDate(2021, 12, 8), game.ReleaseDate);
-            Assert.Equal(87, game.CriticScore);
+            Assert.Equal(new ReleaseDate(2021, 12, 8), gateway.Updated.ReleaseDate);
+            Assert.Equal(87, gateway.Updated.CriticScore);
         }
 
         [Fact]
@@ -195,6 +201,41 @@ namespace LibraryEntryDuplicator.Tests
         // ------------------------------------------------------------- not overwriting things
 
         [Fact]
+        public void NeverMutatesTheInstanceTheDatabaseHandedOut()
+        {
+            // That instance is the one Playnite's UI data-binds to. Writing to it from a
+            // background thread raises PropertyChanged across threads, corrupts the library
+            // view's ListCollectionView, and crashes Playnite on the next click. Everything is
+            // applied to a copy, which is what gets persisted.
+            var provider = new FakeProvider
+            {
+                Description = "From the provider.",
+                Cover = new MetadataFile("c.jpg", new byte[] { 1 }),
+                Genres = new List<MetadataProperty> { new MetadataNameProperty("Shooter") },
+                Critic = 90
+            };
+            provider.AvailableFields.Add(MetadataField.Description);
+            provider.AvailableFields.Add(MetadataField.CoverImage);
+            provider.AvailableFields.Add(MetadataField.Genres);
+            provider.AvailableFields.Add(MetadataField.CriticScore);
+
+            var game = BareGame();
+
+            Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
+
+            Assert.Null(game.Description);
+            Assert.Null(game.CoverImage);
+            Assert.Null(game.CriticScore);
+            Assert.True(game.GenreIds == null || game.GenreIds.Count == 0);
+
+            // ...while the persisted copy carries everything, and is a different object.
+            Assert.NotSame(game, gateway.Updated);
+            Assert.Equal(game.Id, gateway.Updated.Id);
+            Assert.Equal("From the provider.", gateway.Updated.Description);
+            Assert.Equal(90, gateway.Updated.CriticScore);
+        }
+
+        [Fact]
         public void LeavesFieldsThatAreAlreadySetAlone()
         {
             // Safe to run over an entry the user has curated.
@@ -206,6 +247,7 @@ namespace LibraryEntryDuplicator.Tests
             Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
 
             Assert.Equal("Mine.", game.Description);
+            Assert.Equal(0, gateway.UpdateCalls);
         }
 
         [Fact]
@@ -220,8 +262,8 @@ namespace LibraryEntryDuplicator.Tests
 
             Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
 
-            Assert.Contains(existing, game.TagIds);
-            Assert.Equal(2, game.TagIds.Count);
+            Assert.Contains(existing, gateway.Updated.TagIds);
+            Assert.Equal(2, gateway.Updated.TagIds.Count);
         }
 
         [Fact]
@@ -276,8 +318,8 @@ namespace LibraryEntryDuplicator.Tests
             var outcome = Service(new FakeSource("First", first), new FakeSource("Second", second))
                 .Download(game, CancellationToken.None);
 
-            Assert.Equal("From first.", game.Description);
-            Assert.Equal(91, game.CriticScore);
+            Assert.Equal("From first.", gateway.Updated.Description);
+            Assert.Equal(91, gateway.Updated.CriticScore);
             Assert.Contains("First", outcome.Source);
             Assert.Contains("Second", outcome.Source);
         }
@@ -295,7 +337,7 @@ namespace LibraryEntryDuplicator.Tests
             Service(new FakeSource("First", first), new FakeSource("Second", second))
                 .Download(game, CancellationToken.None);
 
-            Assert.Equal("First wins.", game.Description);
+            Assert.Equal("First wins.", gateway.Updated.Description);
         }
 
         [Fact]
@@ -376,8 +418,8 @@ namespace LibraryEntryDuplicator.Tests
             var outcome = Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
 
             Assert.Equal(MetadataStatus.Updated, outcome.Status);
-            Assert.Equal(77, game.CriticScore);
-            Assert.Null(game.Description);
+            Assert.Equal(77, gateway.Updated.CriticScore);
+            Assert.Null(gateway.Updated.Description);
         }
 
         [Fact]
@@ -391,6 +433,7 @@ namespace LibraryEntryDuplicator.Tests
             Service(new FakeSource("IGDB", provider)).Download(game, CancellationToken.None);
 
             Assert.Null(game.CoverImage);
+            Assert.Equal(0, gateway.UpdateCalls);
         }
 
         [Fact]
@@ -422,7 +465,7 @@ namespace LibraryEntryDuplicator.Tests
 
             Assert.Equal("Avatar: Frontiers of Pandora", Assert.Single(source.RequestedNames));
             Assert.Equal("Halo Infinite", game.Name);
-            Assert.Equal("x", game.Description);
+            Assert.Equal("x", gateway.Updated.Description);
         }
 
         [Fact]
