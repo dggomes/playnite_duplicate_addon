@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.8.1 preview.** Builds clean with 144 passing unit tests. Being actively tested
+> **Status: v0.8.2 preview.** Builds clean with 146 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -153,8 +153,11 @@ service (`Xbox Remote Play`, `PlayStation Remote Play`). Entries without a badge
 tagged.
 
 - **It won't double-badge.** Running it twice is a no-op. The unbadged original is kept in the
-  add-on's user-data folder, so `Regenerate cover badges` always composites from the clean
-  original rather than stacking a second badge.
+  add-on's user-data folder, so `Regenerate cover badges` and platform switching always
+  composite from clean artwork rather than stacking a second badge.
+- **Replacing a cover works as you'd expect.** Download better artwork for an already-badged
+  entry and badge it again — the new cover gets the badge, and becomes the original that future
+  switches composite from.
 - **It handles any cover size.** Badge geometry is authored for an 810×1080 canvas; other
   sizes get the badge scaled by cover width, preserving its aspect ratio and bottom-right
   anchoring. Metadata providers return a real spread of sizes, so this is the default. Switch

@@ -165,6 +165,17 @@ namespace LibraryEntryDuplicator.Tests
             return new CoverBadgeService(codec, gateway, ledger, assets, originalsDir) { FitPolicy = policy };
         }
 
+        private static RawImage OpaqueCover(int width, int height)
+        {
+            var image = RawImage.Empty(width, height);
+            for (var i = 0; i < width * height; i++)
+            {
+                image.Pixels[i * 4 + 3] = 255;
+            }
+
+            return image;
+        }
+
         /// <summary>A game with a real on-disk cover file the service can find and copy.</summary>
         private Game GameWithCover(int width = 810, int height = 1080, RemotePlayPlatform platform = RemotePlayPlatform.Xbox)
         {
@@ -421,6 +432,56 @@ namespace LibraryEntryDuplicator.Tests
             Assert.Equal(BadgeStatus.Badged, second.Status);
             Assert.Contains(pristine, codec.Decoded);
             Assert.Equal(2, gateway.CoversSet.Count);
+        }
+
+        [Fact]
+        public void BadgesTheNewCoverAfterTheArtworkIsReplaced()
+        {
+            // The reported bug: badge an entry, download a better cover, badge again — and the
+            // old artwork came back. The preserved original outlived the cover it described,
+            // so compositing onto it silently reverted the new one.
+            var game = GameWithCover();
+            var service = Service();
+
+            service.Apply(game, RemotePlayPlatform.None, regenerate: false);
+            var staleOriginal = ledger.Get(game.Id).OriginalCoverFile;
+
+            // A new cover arrives — a metadata download, or a hand-picked match.
+            var replacement = Path.Combine(root, "replacement.jpg");
+            File.WriteAllText(replacement, "replacement-bytes");
+            game.CoverImage = "bbb/replacement.jpg";
+            gateway.FullPaths[game.CoverImage] = replacement;
+            codec.Images[replacement] = OpaqueCover(810, 1080);
+            codec.Decoded.Clear();
+
+            var outcome = service.Apply(game, RemotePlayPlatform.None, regenerate: false);
+
+            Assert.Equal(BadgeStatus.Badged, outcome.Status);
+            Assert.Contains(replacement, codec.Decoded);
+            Assert.DoesNotContain(staleOriginal, codec.Decoded);
+
+            // ...and the replacement becomes the new pristine original for future switches.
+            Assert.Equal("replacement-bytes", File.ReadAllText(ledger.Get(game.Id).OriginalCoverFile));
+        }
+
+        [Fact]
+        public void StillUsesThePristineOriginalWhenTheBadgeIsStillOn()
+        {
+            // The counterpart: nothing replaced the cover, so regenerating must composite from
+            // the clean original rather than stacking onto the badged one.
+            var game = GameWithCover();
+            var service = Service();
+
+            service.Apply(game, RemotePlayPlatform.None, regenerate: false);
+            var pristine = ledger.Get(game.Id).OriginalCoverFile;
+            game.CoverImage = ledger.Get(game.Id).BadgedCoverDatabasePath;
+            codec.Images[pristine] = OpaqueCover(810, 1080);
+            codec.Decoded.Clear();
+
+            var outcome = service.Apply(game, RemotePlayPlatform.None, regenerate: true);
+
+            Assert.Equal(BadgeStatus.Badged, outcome.Status);
+            Assert.Contains(pristine, codec.Decoded);
         }
 
         [Fact]

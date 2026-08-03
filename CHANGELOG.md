@@ -8,6 +8,21 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.8.2] — 2026-08-03
+
+### Fixed
+
+- **Badging an entry whose cover had been replaced restored the old artwork.** Download a
+  better cover for an already-badged entry, badge it again, and the previous image came back.
+
+  The unbadged original is preserved so that regenerating and switching platforms can composite
+  from clean artwork instead of stacking badges. But it was trusted whenever it existed — including
+  after the cover had been replaced, at which point it describes an image the user has
+  deliberately thrown away.
+
+  It's now only used while the entry still wears the badge made from it. Once the cover changes,
+  the new one is badged and becomes the pristine original for future switches.
+
 ## [0.8.1] — 2026-08-03
 
 ### Fixed
@@ -304,6 +319,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.8.2]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.2
 [0.8.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.1
 [0.8.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.0
 [0.7.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.1
