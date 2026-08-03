@@ -178,7 +178,7 @@ Playnite 11 support is a later compatibility phase — see the plan's §19.
 
 ## Installation
 
-Download the `.pext` from [Releases](https://github.com/dggomes/playnite_duplicate_addon/releases),
+Download the `.pext` from [Releases](https://github.com/dggomes/playnite-library-entry-duplicator/releases),
 drag it onto the Playnite window (or `Add-ons > Install from file`), and restart.
 
 > **Upgrading from 0.2.0 or earlier: uninstall the old add-on first.** The extension Id changed

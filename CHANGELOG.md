@@ -16,6 +16,11 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 First stable release. Verified end to end in a real Playnite library: entries created,
 metadata downloaded from IGDB, covers badged, platforms switched.
 
+The result dialog is themed. `ShowMessage` with a custom button list renders unthemed —
+white background, white text — regardless of how many buttons it carries, so the run summary
+came up blank after a duplicate. It now uses a window this add-on builds itself, which is what
+every other prompt already did. **No dialog in the add-on uses that overload any more.**
+
 The tag box accepts **several tags**, separated by commas or semicolons — so entries can be
 tagged `Remote Play, Cloud` in one go. Whitespace is trimmed and duplicates dropped. The same
 applies to the prefill in settings.
@@ -397,4 +402,4 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
-[1.0.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v1.0.0
+[1.0.0]: https://github.com/dggomes/playnite-library-entry-duplicator/releases/tag/v1.0.0
