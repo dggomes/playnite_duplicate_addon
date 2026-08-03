@@ -114,6 +114,44 @@ namespace LibraryEntryDuplicator.Tests
         }
 
         [Fact]
+        public void MultipleTagsCanBeAdded()
+        {
+            // The dialog's tag and the automatic Remote Play tag both feed this list.
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTag = "Cloud";
+            rules.AddTags.Add("Remote Play");
+
+            Assert.Equal(new[] { "Cloud", "Remote Play" }, rules.AddTags);
+            Assert.Equal("Cloud", rules.AddTag);
+        }
+
+        [Fact]
+        public void ClearingTheDialogTagClearsTheList()
+        {
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTag = "Cloud";
+            rules.AddTag = "   ";
+
+            Assert.Empty(rules.AddTags);
+            Assert.Null(rules.AddTag);
+        }
+
+        [Fact]
+        public void CloningDoesNotShareTheTagList()
+        {
+            // MemberwiseClone is shallow — without an explicit copy, adding the Remote Play
+            // tag to one entry's rules would leak into every other entry in the batch.
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTag = "Cloud";
+
+            var copy = rules.Clone();
+            copy.AddTags.Add("Remote Play");
+
+            Assert.Single(rules.AddTags);
+            Assert.Equal(2, copy.AddTags.Count);
+        }
+
+        [Fact]
         public void CloneIsIndependentOfTheOriginal()
         {
             var rules = CopyRules.DistinctEntryDefaults();

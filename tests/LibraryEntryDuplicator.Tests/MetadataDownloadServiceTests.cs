@@ -73,10 +73,14 @@ namespace LibraryEntryDuplicator.Tests
             public FakeProvider Provider { get; }
             public bool ReturnNull { get; set; }
             public int CreateCalls { get; private set; }
+            public List<string> RequestedNames { get; } = new List<string>();
+            public List<bool> BackgroundFlags { get; } = new List<bool>();
 
-            public OnDemandMetadataProvider CreateProvider(Game game)
+            public OnDemandMetadataProvider CreateProvider(Game game, bool background)
             {
                 CreateCalls++;
+                RequestedNames.Add(game.Name);
+                BackgroundFlags.Add(background);
                 return ReturnNull ? null : Provider;
             }
         }
@@ -403,6 +407,62 @@ namespace LibraryEntryDuplicator.Tests
 
             Assert.NotEqual(MetadataStatus.Updated, outcome.Status);
             Assert.Equal(0, gateway.UpdateCalls);
+        }
+
+        [Fact]
+        public void SearchesAutomaticallyByDefault()
+        {
+            var provider = new FakeProvider { Description = "x" };
+            provider.AvailableFields.Add(MetadataField.Description);
+            var source = new FakeSource("IGDB", provider);
+
+            Service(source).Download(BareGame(), CancellationToken.None);
+
+            Assert.True(Assert.Single(source.BackgroundFlags));
+        }
+
+        [Fact]
+        public void InteractiveModeLetsTheProviderShowItsOwnPicker()
+        {
+            var provider = new FakeProvider { Description = "x" };
+            provider.AvailableFields.Add(MetadataField.Description);
+            var source = new FakeSource("IGDB", provider);
+
+            Service(source).Download(BareGame(), CancellationToken.None, interactive: true);
+
+            Assert.False(Assert.Single(source.BackgroundFlags));
+        }
+
+        [Fact]
+        public void SearchesUnderAnOverriddenTitleWithoutRenamingTheGame()
+        {
+            // Typing "Avatar" can match the wrong game; correcting the search title has to
+            // change what's searched for without changing what the entry is called.
+            var provider = new FakeProvider { Description = "x" };
+            provider.AvailableFields.Add(MetadataField.Description);
+            var source = new FakeSource("IGDB", provider);
+            var game = BareGame();
+
+            Service(source).Download(
+                game, CancellationToken.None, searchName: "Avatar: Frontiers of Pandora");
+
+            Assert.Equal("Avatar: Frontiers of Pandora", Assert.Single(source.RequestedNames));
+            Assert.Equal("Halo Infinite", game.Name);
+            Assert.Equal("x", game.Description);
+        }
+
+        [Fact]
+        public void ABlankOrUnchangedSearchNameUsesTheGameItself()
+        {
+            var provider = new FakeProvider { Description = "x" };
+            provider.AvailableFields.Add(MetadataField.Description);
+
+            foreach (var searchName in new[] { null, "", "   ", "Halo Infinite" })
+            {
+                var source = new FakeSource("IGDB", provider);
+                Service(source).Download(BareGame(), CancellationToken.None, searchName: searchName);
+                Assert.Equal("Halo Infinite", Assert.Single(source.RequestedNames));
+            }
         }
 
         [Fact]

@@ -31,10 +31,31 @@ namespace LibraryEntryDuplicator.Models
         public bool AutoApplyBadges { get; set; } = true;
 
         /// <summary>
-        /// How to handle covers that aren't the reference 810x1080 canvas. Strict by default —
-        /// skip and report rather than guess at an unfamiliar image.
+        /// Tag automatically added to entries that carry a Remote Play badge. Blank disables it.
         /// </summary>
-        public BadgeFitPolicy BadgeFitPolicy { get; set; } = BadgeFitPolicy.Strict;
+        /// <remarks>
+        /// Applied only to entries with a platform selected, so a general-purpose duplicate run
+        /// never picks up a cloud-gaming tag it has no business having.
+        /// </remarks>
+        public string RemotePlayTag { get; set; } = "Remote Play";
+
+        /// <summary>
+        /// Also tag with the specific service, e.g. "Xbox Remote Play", alongside
+        /// <see cref="RemotePlayTag"/>. Useful for filtering one service out from another.
+        /// </summary>
+        public bool TagWithPlatformName { get; set; }
+
+        /// <summary>
+        /// How to handle covers that aren't the reference 810x1080 canvas.
+        /// </summary>
+        /// <remarks>
+        /// Proportional by default. Strict was the original choice, made before there was any
+        /// real data — in practice metadata providers return covers in a spread of sizes, and
+        /// strict silently skipped about half of a typical batch. Scaling by cover width keeps
+        /// the badge's aspect ratio and its bottom-right anchoring, which looks right at any
+        /// size, so refusing to badge is the worse trade.
+        /// </remarks>
+        public BadgeFitPolicy BadgeFitPolicy { get; set; } = BadgeFitPolicy.Proportional;
 
         /// <summary>Optional path overriding the shipped Xbox badge.</summary>
         public string XboxBadgePath { get; set; }
@@ -63,6 +84,8 @@ namespace LibraryEntryDuplicator.Models
                 AutoDownloadMetadata = AutoDownloadMetadata,
                 AutoApplyBadges = AutoApplyBadges,
                 BadgeFitPolicy = BadgeFitPolicy,
+                RemotePlayTag = RemotePlayTag,
+                TagWithPlatformName = TagWithPlatformName,
                 XboxBadgePath = XboxBadgePath,
                 PlayStationBadgePath = PlayStationBadgePath
             };

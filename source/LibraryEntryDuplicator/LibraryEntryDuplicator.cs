@@ -555,35 +555,126 @@ namespace LibraryEntryDuplicator
                 return;
             }
 
-            // Badging is opt-in, so only offer it for entries that don't already have a
-            // platform recorded — and let the user decline outright.
-            var platform = RemotePlayPlatform.None;
+            var auto = new MessageBoxOption("Automatic", true, false);
+            var manual = new MessageBoxOption("Choose each match", false, false);
+            var cancel = new MessageBoxOption("Cancel", false, true);
+
+            var mode = PlayniteApi.Dialogs.ShowMessage(
+                $"Finish {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.\n\n" +
+                "Automatic matches on the entry name alone, which can pick the wrong game for " +
+                "an ambiguous title.\n\n" +
+                "Choose each match lets you correct the search name and pick the right result.",
+                DialogCaption,
+                System.Windows.MessageBoxImage.Question,
+                new List<MessageBoxOption> { auto, manual, cancel });
+
+            if (mode == cancel || mode == null)
+            {
+                return;
+            }
+
+            // Badging is opt-in, so only ask when nothing is already recorded.
             var recorded = games
                 .Select(g => badgeLedger.Get(g.Id)?.Platform ?? RemotePlayPlatform.None)
-                .Where(p => p != RemotePlayPlatform.None)
                 .ToList();
 
-            if (recorded.Count == games.Count && recorded.Distinct().Count() == 1)
+            var platform = recorded.All(p => p != RemotePlayPlatform.None) && recorded.Distinct().Count() == 1
+                ? recorded[0]
+                : AskBadgePlatform(games.Count);
+
+            var summary = mode == manual
+                ? RunInteractiveMetadata(games)
+                : new PostCreationSummary();
+
+            if (mode == manual && summary.Canceled)
             {
-                platform = recorded[0];
-            }
-            else
-            {
-                platform = AskBadgePlatform(games.Count);
+                return;
             }
 
-            var summary = RunFinishing(
+            var badgeSummary = RunFinishing(
                 games.Select(g => g.Id).ToList(),
                 platform,
-                wantMetadata: true,
-                wantBadges: platform != RemotePlayPlatform.None,
+                wantMetadata: mode == auto,
+                wantBadges: platform != RemotePlayPlatform.None || recorded.Any(p => p != RemotePlayPlatform.None),
                 progressTitle: $"Finishing {games.Count} entr{(games.Count == 1 ? "y" : "ies")}...");
+
+            summary.Metadata.AddRange(badgeSummary.Metadata);
+            summary.Badges.AddRange(badgeSummary.Badges);
+            summary.Canceled |= badgeSummary.Canceled;
 
             var message = new StringBuilder();
             message.AppendLine($"Finished {games.Count} selected entr{(games.Count == 1 ? "y" : "ies")}.");
             AppendPostCreation(message, summary);
 
             PlayniteApi.Dialogs.ShowMessage(message.ToString(), DialogCaption);
+        }
+
+        /// <summary>
+        /// Downloads metadata one entry at a time, letting the user correct the search name and
+        /// pick the right result.
+        /// </summary>
+        /// <remarks>
+        /// Deliberately not inside a global progress dialog. Interactive matching relies on the
+        /// provider showing its own modal picker, and <c>ActivateGlobalProgress</c> runs its
+        /// action on a background thread where a modal dialog would misbehave or deadlock. This
+        /// runs on the UI thread instead, which is fine because it is inherently hands-on.
+        /// </remarks>
+        private PostCreationSummary RunInteractiveMetadata(List<Game> games)
+        {
+            var summary = new PostCreationSummary();
+            var metadataService = new MetadataDownloadService(
+                PlayniteMetadataProviderSource.Discover(PlayniteApi, logger),
+                new PlayniteMetadataGateway(PlayniteApi, logger));
+
+            for (var i = 0; i < games.Count; i++)
+            {
+                var game = games[i];
+
+                var prompt = PlayniteApi.Dialogs.SelectString(
+                    $"Search title for \"{game.Name}\"\n\n" +
+                    "Correct it if the entry name doesn't match the official title. " +
+                    "The entry itself keeps its own name.",
+                    $"Match {i + 1} of {games.Count}",
+                    game.Name);
+
+                if (!prompt.Result)
+                {
+                    // Cancelling the name prompt skips this entry, not the whole run.
+                    summary.Metadata.Add(new MetadataOutcome
+                    {
+                        GameId = game.Id,
+                        GameName = game.Name,
+                        Status = MetadataStatus.NothingFound,
+                        Detail = "skipped"
+                    });
+                    continue;
+                }
+
+                try
+                {
+                    var outcome = metadataService.Download(
+                        game,
+                        System.Threading.CancellationToken.None,
+                        interactive: true,
+                        searchName: prompt.SelectedString);
+
+                    summary.Metadata.Add(outcome);
+                    logger.Info($"Interactive metadata for \"{game.Name}\": {outcome.Status}");
+                }
+                catch (Exception ex)
+                {
+                    logger.Error(ex, $"Interactive metadata for \"{game.Name}\" failed.");
+                    summary.Metadata.Add(new MetadataOutcome
+                    {
+                        GameId = game.Id,
+                        GameName = game.Name,
+                        Status = MetadataStatus.Failed,
+                        Detail = ex.Message
+                    });
+                }
+            }
+
+            return summary;
         }
 
         // ------------------------------------------------------------------- cover badges
@@ -808,7 +899,7 @@ namespace LibraryEntryDuplicator
 
                     try
                     {
-                        var clone = cloneService.CreateClone(template, name, rules);
+                        var clone = cloneService.CreateClone(template, name, RulesFor(rules, entry));
                         PlayniteApi.Database.Games.Add(clone);
                         result.CreatedIds.Add(clone.Id);
                         result.CreatedNames.Add(clone.Name);
@@ -836,6 +927,45 @@ namespace LibraryEntryDuplicator
 
             logger.Info($"Created {result.CreatedCount} game(s), {result.Failures.Count} failure(s).");
             return result;
+        }
+
+        /// <summary>
+        /// The copy rules for one entry, with its Remote Play tags folded in.
+        /// </summary>
+        /// <remarks>
+        /// Tagging is driven by the entry's badge platform rather than applied blanket, so a
+        /// plain duplicate run never acquires a cloud-gaming tag it has no business having.
+        /// </remarks>
+        private CopyRules RulesFor(CopyRules rules, DuplicateEntry entry)
+        {
+            if (entry.Platform == RemotePlayPlatform.None)
+            {
+                return rules;
+            }
+
+            var tags = new List<string>();
+            if (!string.IsNullOrWhiteSpace(settings.Settings.RemotePlayTag))
+            {
+                tags.Add(settings.Settings.RemotePlayTag.Trim());
+            }
+
+            if (settings.Settings.TagWithPlatformName)
+            {
+                tags.Add($"{entry.Platform} Remote Play");
+            }
+
+            if (tags.Count == 0)
+            {
+                return rules;
+            }
+
+            var entryRules = rules.Clone();
+            foreach (var tag in tags.Where(t => !entryRules.AddTags.Contains(t, StringComparer.OrdinalIgnoreCase)))
+            {
+                entryRules.AddTags.Add(tag);
+            }
+
+            return entryRules;
         }
 
         // ------------------------------------------------------------------------ results
@@ -997,6 +1127,15 @@ namespace LibraryEntryDuplicator
                              .GroupBy(b => b.Status))
                 {
                     message.AppendLine($"  {DescribeSkip(group.Key)}: {group.Count()}");
+                    foreach (var item in group.Take(3))
+                    {
+                        message.AppendLine($"    {item.GameName} — {item.Detail}");
+                    }
+
+                    if (group.Count() > 3)
+                    {
+                        message.AppendLine($"    ...and {group.Count() - 3} more");
+                    }
                 }
 
                 if (badged < post.Badges.Count)

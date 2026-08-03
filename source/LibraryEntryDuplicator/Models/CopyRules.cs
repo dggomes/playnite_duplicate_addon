@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace LibraryEntryDuplicator.Models
 {
@@ -66,8 +67,26 @@ namespace LibraryEntryDuplicator.Models
         /// <summary>What to do with cover, background and icon.</summary>
         public MediaMode Media { get; set; }
 
-        /// <summary>Tag to add to every clone. Null or empty adds nothing.</summary>
-        public string AddTag { get; set; }
+        /// <summary>
+        /// Tags to add to every clone, on top of whatever it inherited. Empty adds nothing.
+        /// </summary>
+        /// <remarks>
+        /// A list rather than a single value because two sources feed it: the tag typed in the
+        /// create dialog, and the automatic Remote Play tag applied to badged entries.
+        /// </remarks>
+        public List<string> AddTags { get; set; } = new List<string>();
+
+        /// <summary>Convenience accessor for the single tag the create dialog exposes.</summary>
+        public string AddTag
+        {
+            get { return AddTags != null && AddTags.Count > 0 ? AddTags[0] : null; }
+            set
+            {
+                AddTags = string.IsNullOrWhiteSpace(value)
+                    ? new List<string>()
+                    : new List<string> { value.Trim() };
+            }
+        }
 
         /// <summary>Source to set on every clone, overriding the template's. Null or empty keeps the template's.</summary>
         public string OverrideSource { get; set; }
@@ -145,7 +164,10 @@ namespace LibraryEntryDuplicator.Models
 
         public CopyRules Clone()
         {
-            return (CopyRules)MemberwiseClone();
+            var copy = (CopyRules)MemberwiseClone();
+            // MemberwiseClone is shallow: without this both instances share one tag list.
+            copy.AddTags = AddTags == null ? new List<string>() : new List<string>(AddTags);
+            return copy;
         }
     }
 }

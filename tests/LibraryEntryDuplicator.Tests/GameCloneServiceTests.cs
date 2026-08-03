@@ -416,6 +416,33 @@ namespace LibraryEntryDuplicator.Tests
         }
 
         [Fact]
+        public void AddsEveryConfiguredTag()
+        {
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTags.Add("Remote Play");
+            rules.AddTags.Add("Xbox Remote Play");
+
+            var service = Service(out _, out var refs);
+            var clone = service.CreateClone(Template(), "Halo Infinite", rules);
+
+            Assert.Equal(new[] { "Remote Play", "Xbox Remote Play" }, refs.Tags);
+            Assert.Single(clone.TagIds);   // the fake resolver maps both to one id
+        }
+
+        [Fact]
+        public void IgnoresBlankTagEntries()
+        {
+            var rules = CopyRules.DistinctEntryDefaults();
+            rules.AddTags.Add("   ");
+            rules.AddTags.Add(null);
+
+            var service = Service(out _, out var refs);
+            service.CreateClone(Template(), "Halo Infinite", rules);
+
+            Assert.Empty(refs.Tags);
+        }
+
+        [Fact]
         public void AppliesSourceAndPlatformOverrides()
         {
             var rules = CopyRules.DistinctEntryDefaults();
