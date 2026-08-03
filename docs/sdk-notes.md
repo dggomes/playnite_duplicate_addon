@@ -1,0 +1,286 @@
+# Playnite SDK notes
+
+Verified against the [`JosefNemec/Playnite`](https://github.com/JosefNemec/Playnite) source,
+the [API docs](https://api.playnite.link/docs/), and the NuGet feed on **2026-08-03**.
+
+These are the findings that actually shape the design. Several contradict what you'd assume
+from the public docs alone, and three of them will break a naive implementation.
+
+## Versions
+
+| | |
+|---|---|
+| Playnite stable | **10.56**, released 2026-05-26 |
+| PlayniteSDK (NuGet) | **6.16.0**, published 2026-04-10 |
+| SDK target framework | `.NETFramework4.6.2` **only** — no other TFMs, no dependencies |
+
+The SDK lags the app: 10.56 shipped after 6.16.0. The Toolbox `GenericPlugin` template still
+pins **6.15.0** via `packages.config`, so expect to bump it by hand after generating.
+
+---
+
+## The three that bite
+
+### 1. `Game.GetCopy()` preserves `Id`
+
+`Game.GetCopy()` exists (`Models/Game.cs`) and is the right starting point for a clone — but it
+copies `Id = Id`. And `ItemCollection.Add` does:
+
+```csharp
+public virtual void Add(TItem itemToAdd)
+{
+    if (Items.ContainsKey(itemToAdd.Id))
+        throw new Exception($"Item {itemToAdd.Id} already exists.");
+```
+
+So `Database.Games.Add(template.GetCopy())` **throws every time**. Assign
+`clone.Id = Guid.NewGuid()` first — and do it *before* any `AddFile(..., clone.Id)` call, or
+artwork lands in the template's folder (see #3).
+
+`GetCopy()` also carries `GameId`, `PluginId`, `Playtime`, `PlayCount`, `LastActivity`,
+`Added`, `Modified`. A clone inherits the template's play history and library-plugin ownership
+unless you explicitly clear them. This is why the plan's copy rules are an allow-list rather
+than a deny-list.
+
+What it deep-copies: `GameActions`, `Links`, `Roms`, each via its own `GetCopy()`. So manual
+re-cloning of `GameActions` is unnecessary — the "two games would share a mutable
+`GameAction` instance" hazard doesn't exist.
+
+What it shallow-copies: all the `*Ids` lists, via `.ToList()`. Fine — new list objects holding
+immutable Guids.
+
+What it doesn't copy at all (harmless — these are computed navigation properties resolved from
+the `*Ids` lists): `Genres`, `Platforms`, `Developers`, `Publishers`, `Tags`, `Categories`,
+`Features`, `Series`, `AgeRatings`, `Regions`, `Source`, `CompletionStatus`, `ReleaseYear`,
+`IsCustomGame`, `InstallationStatus`, and the various `*Group` / `*Segment` fields.
+
+Alternative if you ever need a true deep clone: `Playnite.SDK.Data.Serialization.GetClone<T>(T)`
+(JSON round-trip). There is no `Game.GetClone()`. Don't confuse this with
+`IItemCollection<T>.GetClone()`, which returns a copy of the *whole collection*.
+
+### 2. `Add` returns `void`
+
+`IItemCollection<TItem> : IItemCollection, ICollection<TItem>`, so `Add(Game)` inherits
+`ICollection<T>.Add` and returns `void` — not the added game. `var created = Games.Add(clone);`
+does not compile.
+
+`void Add(IEnumerable<TItem> items)` also exists and is the right call for the bulk path.
+
+The string-based overloads (`Add(string)`, `Add(List<string>)`, `Add(MetadataProperty)`)
+**throw `NotSupportedException`** on the Games collection specifically. Only the `Game` and
+`IEnumerable<Game>` overloads work.
+
+`GamesCollection.Add` stamps `Added = Modified = DateTime.Now` itself, overwriting whatever you
+set. Setting them yourself is harmless but pointless.
+
+### 3. Sharing a media path between games is destructive
+
+`Icon`, `CoverImage`, and `BackgroundImage` hold relative database paths of the form
+`{parentGuid}\{filename}`, resolved against `{DatabasePath}\files\`. They are **scoped per game
+Id**. (`BackgroundImage` may alternatively hold a raw HTTP URL, which is special-cased
+throughout the codebase.)
+
+Copying the template's path string onto a clone creates a cross-owned reference that Playnite's
+lifecycle code does not expect. From `GamesCollection.cs`:
+
+- **`Remove(Guid)`** calls `RemoveFile()` on `Icon`, `CoverImage`, and `BackgroundImage`.
+  Deleting a clone **physically deletes the template's artwork**.
+- **`Update(Game)`** calls `RemoveFile()` on the *old* path whenever the image changes.
+  Re-covering one clone **destroys the file every other entry still points at**.
+
+The only safe way to reuse artwork is to give each clone its own physical copy:
+
+```csharp
+// clone.Id must already be the NEW Guid
+static string CopyMedia(IGameDatabaseAPI db, string dbPath, Guid newParentId)
+{
+    if (dbPath.IsNullOrEmpty()) return null;
+    if (dbPath.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return dbPath;
+    return db.AddFile(db.GetFullFilePath(dbPath), newParentId);
+}
+```
+
+Confirmed on `IGameDatabaseAPI`:
+
+```csharp
+string AddFile(string path, Guid parentId);
+string GetFullFilePath(string databasePath);
+string GetFileStoragePath(Guid parentId);   // creates the directory
+void SaveFile(string id, string path);
+void RemoveFile(string id);
+```
+
+Two guards matter. `AddFile` throws `FileNotFoundException` for a path that doesn't exist, so
+it rejects URLs — hence the short-circuit. And `GetFullFilePath` is a naive `Path.Combine`
+that produces garbage for an HTTP `BackgroundImage`.
+
+`AddFile` copies to a fresh `{Guid}{ext}` filename with no image re-encoding, and creates the
+target directory implicitly. It has a re-use short-circuit when source and target directories
+match — which is the second reason #1 must be fixed first.
+
+---
+
+## Menus
+
+```csharp
+public virtual IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args)
+```
+
+`GameMenuItem : PluginMenuItem` — `Icon` (string), `Description` (string), `MenuSection`
+(string), and `Action` as `Action<GameMenuItemActionArgs>`.
+
+`GetGameMenuItemsArgs` exposes `List<Game> Games` plus `bool IsGlobalSearchRequest`.
+`GameMenuItemActionArgs` exposes `List<Game> Games` and `GameMenuItem SourceItem`.
+
+**Nesting uses `|`.** `MenuHelpers.GenerateMenuParents` splits `MenuSection` on `|`, so
+`"Remote Play Duplicator|Advanced"` produces a two-level submenu. `""` or `null` puts the item
+at the context-menu root.
+
+**A leading `@` is main-menu-only.** `MainMenu.cs` special-cases `MenuSection == "@"` and
+`StartsWith("@")` to nest under Extensions. `GameMenu.cs` does no such handling — it passes
+`MenuSection` straight to `GenerateMenuParents`, so a leading `@` on a `GameMenuItem` renders
+as a **literal `@` character** in the visible menu label.
+
+Menu items are constructed every time the menu opens, so `GetGameMenuItems` must stay cheap —
+inspect the selection and return. All real work goes in the `Action`.
+
+## Dialogs
+
+```csharp
+StringSelectionDialogResult SelectString(string messageBoxText, string caption, string defaultInput);
+StringSelectionDialogResult SelectString(string messageBoxText, string caption, string defaultInput, List<MessageBoxToggle> options);
+void ShowSelectableString(string messageBoxText, string caption, string defaultInput);
+Window CreateWindow(WindowCreationOptions options);
+GlobalProgressResult ActivateGlobalProgress(Action<GlobalProgressActionArgs> action, GlobalProgressOptions options);
+GlobalProgressResult ActivateGlobalProgress(Func<GlobalProgressActionArgs, Task> action, GlobalProgressOptions options);
+MessageBoxResult ShowMessage(string text);
+MessageBoxResult ShowMessage(string text, string caption);
+MessageBoxResult ShowMessage(string text, string caption, MessageBoxButton button);
+MessageBoxResult ShowMessage(string text, string caption, MessageBoxButton button, MessageBoxImage icon);
+MessageBoxOption ShowMessage(string text, string caption, MessageBoxImage icon, List<MessageBoxOption> options);
+MessageBoxResult ShowErrorMessage(string text);
+MessageBoxResult ShowErrorMessage(string text, string caption);
+```
+
+- `StringSelectionDialogResult { bool Result; string SelectedString; }`
+- `GlobalProgressResult { Exception Error; bool? Result; bool Canceled; }` — all get-only
+- `GlobalProgressOptions(string text)` with `Text`, `Cancelable`, `IsIndeterminate` (default `true`)
+- `GlobalProgressActionArgs` gives `CancelToken`, `MainContext`, `MainDispatcher`,
+  `ProgressMaxValue`, `CurrentProgressValue`, `Text`
+- `WindowCreationOptions { ShowMinimizeButton, ShowMaximizeButton, ShowCloseButton }` — all default `true`
+
+`SelectString` is single-line, so it can't take a pasted list — the bulk dialog needs
+`CreateWindow`. The `List<MessageBoxToggle>` overload is a good fit for the single-duplicate
+copy-rule checkboxes, though.
+
+`ShowErrorMessage` has no icon or button overloads.
+
+## Main view
+
+```csharp
+void SelectGame(Guid gameId);
+void SelectGames(IEnumerable<Guid> gameIds);
+IEnumerable<Game> SelectedGames { get; }
+List<Game> FilteredGames { get; }
+void SwitchToLibraryView();
+void OpenEditDialog(Guid gameId);
+void OpenEditDialog(List<Guid> gameIds);
+```
+
+`SelectGames` + `SwitchToLibraryView` is how the add-on hands created entries to the user for
+metadata download.
+
+**There is no public API to trigger a metadata download.** Grepping `IPlayniteAPI`,
+`IGameDatabase`, `IMainViewAPI`, and `Plugin` for `DownloadMetadata` / `MetadataDownload`
+returns nothing. The full `IPlayniteAPI` surface is `MainView`, `Database`, `Dialogs`, `Paths`,
+`Notifications`, `ApplicationInfo`, `WebViews`, `Resources`, `UriHandler`, `ApplicationSettings`,
+`Addons`, `Emulation`, plus `ExpandGameVariables`, `StartGame`, `InstallGame`, `UninstallGame`,
+`AddCustomElementSupport`, `AddSettingsSupport`, `AddConvertersSupport`,
+`GetConnectedControllers`. Selecting the games and telling the user to run the built-in
+command is the best available option.
+
+## `GameAction`
+
+`GetCopy()` exists and carries all 15 fields:
+
+`Path`, `Arguments`, `AdditionalArguments`, `OverrideDefaultArgs`, `WorkingDir`, `Type`,
+`TrackingMode`, `TrackingPath`, `IsPlayAction`, `Name`, `InitialTrackingDelay` (int, default 0),
+`TrackingFrequency` (int, default 2000), `EmulatorId` (Guid), `EmulatorProfileId` (string),
+`Script`.
+
+```csharp
+enum GameActionType  { File = 0, URL = 1, Emulator = 2, Script = 3 }
+enum TrackingMode    { Default = 0, Process = 1, Directory = 2, OriginalProcess = 3, ProcessName = 4 }
+```
+
+Because `GetCopy()` covers everything, the clone service should call it rather than enumerate
+fields — an enumeration silently drops whatever gets added in a future SDK version.
+
+## `Game` fields confirmed present in SDK 6.x
+
+`IncludeLibraryPluginAction`, `OverrideInstallState`, `SortingName`, `Roms`
+(`ObservableCollection<GameRom>`), `CompletionStatusId`, `PreScript`, `PostScript`,
+`GameStartedScript`, `UseGlobalPreScript`, `UseGlobalPostScript`,
+`UseGlobalGameStartedScript`, `Manual`, `EnableSystemHdr`, `InstallSize`, `LastSizeScanDate`,
+`GameActions` (`ObservableCollection<GameAction>` — note: renamed from the pre-6.x
+`OtherActions`).
+
+**Making a clone manual-safe:** `Game.IsCustomGame` is derived from `PluginId == Guid.Empty`.
+So detaching a clone from the library plugin that owned its template is:
+
+```csharp
+clone.PluginId = Guid.Empty;
+clone.GameId = null;
+```
+
+Without this, a Steam/GOG/Xbox library sync can overwrite or delete the clone.
+
+## Extension manifest
+
+Required: `Id`, `Name`, `Author`, `Version`, `Module`, `Type`. Optional: `Icon`, `Links`.
+
+`Version` must parse as a .NET `System.Version` or `VerifyManifest()` throws.
+`Type` ∈ `{ Script, GenericPlugin, GameLibrary, MetadataProvider }`.
+
+The Toolbox template uses `Id: <Name>_<guid>`.
+
+**The manifest `Id` and the plugin class's `public override Guid Id` are unrelated.** Toolbox
+generates one Guid and substitutes it into both files, so they match by construction — but
+`ExtensionFactory` never compares them. It only checks `plugin.Id != default` and that it isn't
+already loaded, then keys the plugin registry by the class Guid. The manifest `Id` is a
+*string* used for addon identity and updates. Matching them is convention, not enforcement.
+
+## Build constraints
+
+**Toolbox.exe is Windows-only** — a legacy non-SDK `v4.6.2` exe that depends on Playnite core
+(WPF, registry, `PlaynitePaths`). Playnite itself is Windows-only; Linux support is a stated
+intention, not shipped.
+
+The generated `GenericPlugin` template can't build on macOS or Linux: it's a legacy
+`ToolsVersion="15.0"` csproj with `packages.config`, `App.xaml`, and a XAML settings view. XAML
+markup compilation for .NET Framework WPF needs `PresentationBuildTasks` /
+`Microsoft.WinFX.targets`, which ship only with the Windows targeting pack.
+
+There is a narrow cross-platform *compile* path — SDK-style csproj targeting `net462`,
+`PackageReference Microsoft.NETFramework.ReferenceAssemblies`, and **zero XAML** (that package
+ships reference assemblies for `PresentationCore`, `PresentationFramework`, `WindowsBase`, and
+`System.Xaml`, so referencing WPF types compiles fine). It's untested here and you still can't
+*run* anything without Windows. See [`development.md`](development.md).
+
+Playnite's docs recommend Visual Studio or Rider and explicitly warn off VS Code, whose C#
+tooling only handles .NET 5+.
+
+## Sources
+
+- [Playnite releases](https://github.com/JosefNemec/Playnite/releases)
+- [PlayniteSDK on NuGet](https://www.nuget.org/packages/PlayniteSDK)
+- [Game class](https://api.playnite.link/docs/api/Playnite.SDK.Models.Game.html)
+- [GameAction class](https://api.playnite.link/docs/api/Playnite.SDK.Models.GameAction.html)
+- [IDialogsFactory](https://api.playnite.link/docs/api/Playnite.SDK.IDialogsFactory.html)
+- [Extension manifest](https://api.playnite.link/docs/tutorials/extensions/extensionsManifest.html)
+- [Custom menus](https://api.playnite.link/docs/tutorials/extensions/menus.html)
+- [C# plugins](https://api.playnite.link/docs/tutorials/extensions/plugins.html)
+- [Working with the game library](https://api.playnite.link/docs/tutorials/extensions/library.html)
+- [Data directories](https://api.playnite.link/docs/tutorials/extensions/dataDirectory.html)
+- [Toolbox](https://api.playnite.link/docs/tutorials/toolbox.html)
+- [Playnite 11 dev notes](https://api.playnite.link/docs/wpfdevel11/manual/plugins.html)
