@@ -8,6 +8,14 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [1.0.0] — 2026-08-03
+
+First stable release. Verified end to end in a real Playnite library: entries created,
+metadata downloaded from IGDB, covers badged, platforms switched.
+
+Everything below is the accumulated 0.x history, kept because the copy-rule defaults and the
+badge behaviour changed several times along the way.
+
 ## [0.10.0] — 2026-08-03
 
 ### Changed
@@ -377,6 +385,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[1.0.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v1.0.0
 [0.10.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.10.0
 [0.9.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.9.0
 [0.8.2]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.2
