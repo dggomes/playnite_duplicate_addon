@@ -114,17 +114,22 @@ in a separate portable Playnite install.
 Produces `LibraryEntryDuplicator_0_3_0.pext`. Confirm the exact folder Toolbox expects after
 generating — it wants the directory containing `extension.yaml` and the built assembly.
 
+Attach **both** the `.pext` and the `.zip` to the release. They are byte-identical — a `.pext`
+is a zip — but browsers frequently block or corrupt the unrecognised extension, and a blocked
+download is indistinguishable from a broken release. Publish the SHA256 so anyone can tell
+which they hit.
+
 Release checklist:
 
 - [ ] Build Release configuration
-- [ ] Pack `.pext`
+- [ ] Pack `.pext` (the script also emits a `.zip` copy and prints the SHA256)
 - [ ] Install into a clean Playnite profile
 - [ ] Verify both context-menu commands
 - [ ] Verify single duplicate and bulk workflows
 - [ ] Restart Playnite, confirm entries persist
 - [ ] Uninstall, confirm no broken Playnite state
 - [ ] Update `CHANGELOG.md`
-- [ ] Attach `.pext` to the GitHub release
+- [ ] Attach **both** the `.pext` and `.zip` to the GitHub release, with the SHA256 in the notes
 
 ## Authoring from macOS or Linux
 

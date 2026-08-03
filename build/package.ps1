@@ -62,5 +62,12 @@ Get-ChildItem $OutputDir -Filter *.pext | ForEach-Object {
         Move-Item -Path $_.FullName -Destination $target -Force
     }
 
+    # Ship a .zip copy too. A .pext is just a zip, but browsers routinely block or mangle the
+    # unrecognised extension, and a blocked download looks like a broken release.
+    $zip = [IO.Path]::ChangeExtension($target, 'zip')
+    Copy-Item -Path $target -Destination $zip -Force
+
     Write-Host "Packed: $target" -ForegroundColor Green
+    Write-Host "Packed: $zip" -ForegroundColor Green
+    Write-Host ("SHA256: " + (Get-FileHash $target -Algorithm SHA256).Hash) -ForegroundColor Cyan
 }
