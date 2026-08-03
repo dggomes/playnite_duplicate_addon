@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **Status: v0.8.0 preview.** Builds clean with 144 passing unit tests. Being actively tested
+> **Status: v0.8.1 preview.** Builds clean with 144 passing unit tests. Being actively tested
 > in a real Playnite install; treat anything unverified as unverified. Progress is tracked in
 > the [implementation issue](https://github.com/dggomes/playnite_duplicate_addon/issues/1).
 
@@ -63,8 +63,9 @@ shims, no editing Playnite's database files.
 
 ### Duplicate one or more entries
 
-`Duplicate entry...` prompts for a name, creates the copy, and asks again — so several copies
-from one template take a single trip through the menu. Cancel when you're done.
+`Duplicate entry...` opens the same row-based dialog as bulk creation, with the first row
+prefilled `Name (Copy)`. Edit it, add rows for more copies, and hit Create — so one, three or
+fifty copies are the same single trip through the menu.
 
 Each copy keeps the original's launch action but gets a fresh identity and no play history.
 

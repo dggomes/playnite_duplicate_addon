@@ -158,91 +158,54 @@ namespace LibraryEntryDuplicator
         }
 
         /// <summary>
-        /// Prompts for names one at a time, creating a duplicate for each, until the user
-        /// cancels.
+        /// Duplicates one entry, using the same row-based dialog as bulk creation.
         /// </summary>
         /// <remarks>
-        /// A loop rather than a single prompt: making several one-off copies from a template
-        /// is the common case, and re-opening the menu for each would be tedious. Everything
-        /// created across the loop is treated as one run, so metadata, badging and Undo all
-        /// apply to the whole set.
+        /// This used to be a loop of <c>SelectString</c> prompts. Playnite's own input window
+        /// renders unthemed on some setups — white background, white text — so the add-on
+        /// builds its own windows instead. Reusing the create dialog rather than writing a
+        /// second one gives one prefilled row for the obvious "make me a copy" case, plus the
+        /// same badge and finishing choices as everywhere else.
         /// </remarks>
         private void DuplicateOne(Game template, CopyRules rules)
         {
-            var names = new List<string>();
+            var request = BulkCreateWindow.Show(
+                PlayniteApi.Dialogs,
+                template.Name,
+                rules,
+                DefaultFinishMode(),
+                windowTitle: "Duplicate entry",
+                prefillName: template.Name + " (Copy)");
 
-            while (true)
-            {
-                var caption = names.Count == 0
-                    ? "Duplicate entry"
-                    : $"Duplicate entry ({names.Count} so far — Cancel to finish)";
-
-                var suggestion = names.Count == 0
-                    ? template.Name + " (Copy)"
-                    : string.Empty;
-
-                var prompt = PlayniteApi.Dialogs.SelectString(
-                    "New entry name", caption, suggestion);
-                if (!prompt.Result)
-                {
-                    break;
-                }
-
-                var name = (prompt.SelectedString ?? string.Empty).Trim();
-                if (name.Length == 0)
-                {
-                    PlayniteApi.Dialogs.ShowErrorMessage("The name cannot be blank.", DialogCaption);
-                    continue;
-                }
-
-                if (names.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    PlayniteApi.Dialogs.ShowErrorMessage(
-                        $"You already entered \"{name}\" in this run.", DialogCaption);
-                    continue;
-                }
-
-                if (settings.Settings.WarnWhenNameExists && NameExists(name))
-                {
-                    var choice = PlayniteApi.Dialogs.ShowMessage(
-                        $"A game called \"{name}\" already exists.\n\nCreate it anyway?",
-                        DialogCaption,
-                        System.Windows.MessageBoxButton.YesNo,
-                        System.Windows.MessageBoxImage.Warning);
-                    if (choice != System.Windows.MessageBoxResult.Yes)
-                    {
-                        continue;
-                    }
-                }
-
-                names.Add(name);
-            }
-
-            if (names.Count == 0)
+            if (request == null || request.Entries.Count == 0)
             {
                 return;
             }
 
-            rules = AdaptRulesForDuplicateRun(rules, names, template);
-            var work = names
-                .Select(n => new KeyValuePair<Game, DuplicateEntry>(
-                    template, new DuplicateEntry(n, rules.RemotePlayPlatform)))
+            var adapted = AdaptRulesForDuplicateRun(
+                request.Rules,
+                request.Entries.Select(e => e.Name).ToList(),
+                template);
+
+            var work = request.Entries
+                .Select(entry => new KeyValuePair<Game, DuplicateEntry>(template, entry))
                 .ToList();
 
-            BulkCreateResult result = null;
-            if (names.Count == 1)
+            BulkCreateResult result;
+            if (work.Count == 1)
             {
-                result = CreateClones(work, rules, null);
+                result = CreateClones(work, adapted, null);
             }
             else
             {
+                BulkCreateResult batched = null;
                 var progress = PlayniteApi.Dialogs.ActivateGlobalProgress(
                     args =>
                     {
                         args.ProgressMaxValue = work.Count;
-                        result = CreateClones(work, rules, args);
+                        batched = CreateClones(work, adapted, args);
                     },
-                    new GlobalProgressOptions($"Creating {work.Count} games...", true)
+                    new GlobalProgressOptions($"Creating {work.Count} entries...", true)
                     {
                         IsIndeterminate = false
                     });
@@ -251,20 +214,19 @@ namespace LibraryEntryDuplicator
                 {
                     logger.Error(progress.Error, "Duplicate run failed.");
                     PlayniteApi.Dialogs.ShowErrorMessage(
-                        "Creating games failed:\n\n" + progress.Error.Message, DialogCaption);
+                        "Creating entries failed:\n\n" + progress.Error.Message, DialogCaption);
                     return;
                 }
+
+                result = batched;
             }
 
             if (result != null)
             {
-                var mode = settings.Settings.AutoDownloadMetadata
-                    ? AskFinishMode(result.CreatedCount, includeSkip: true) ?? FinishMode.Skip
-                    : FinishMode.Skip;
-
-                ReportResult(result, RunPostCreation(result, rules, mode));
+                ReportResult(result, RunPostCreation(result, adapted, request.Finish));
             }
         }
+
 
         // -------------------------------------------------------------------- bulk create
 
@@ -682,14 +644,15 @@ namespace LibraryEntryDuplicator
             {
                 for (var i = 0; i < games.Count; i++)
                 {
-                    var prompt = PlayniteApi.Dialogs.SelectString(
-                        "Official title to search for (the entry keeps its own name)",
-                        $"Title {i + 1} of {games.Count} \u2014 {games[i].Name}",
+                    var typed = TextInputWindow.Show(
+                        PlayniteApi.Dialogs,
+                        $"Title {i + 1} of {games.Count}",
+                        $"Official title to search for.\n\nThe entry stays named \"{games[i].Name}\".",
                         games[i].Name);
 
-                    if (prompt.Result)
+                    if (typed != null)
                     {
-                        searchNames[games[i].Id] = prompt.SelectedString;
+                        searchNames[games[i].Id] = typed;
                     }
                 }
 

@@ -8,6 +8,22 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 > Changes to **default copy rules** are always called out explicitly — they silently change what
 > newly created library entries look like.
 
+## [0.8.1] — 2026-08-03
+
+### Fixed
+
+- **The name prompt in `Duplicate entry...` rendered as a blank white box.** It used Playnite's
+  own `SelectString` window, which comes up unthemed on some setups — white background, white
+  text. Two attempts to fix it around the edges didn't land, so the dependency is gone instead.
+
+  `Duplicate entry...` now opens **the same row-based dialog as `Create multiple copies...`**,
+  with the first row prefilled `Name (Copy)`. That dialog was already confirmed to render
+  correctly, and it brings the badge selector and finishing choice along with it — so both
+  creation paths are now literally the same window.
+
+  The remaining prompts that used `SelectString` — pasting a list, correcting a title — now use
+  a themed input window built the same way. **The add-on no longer calls `SelectString` at all.**
+
 ## [0.8.0] — 2026-08-03
 
 ### Added
@@ -288,6 +304,7 @@ the cloud-gaming origin as the author's primary use.
 
 First installable build. Superseded by 0.2.0.
 
+[0.8.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.1
 [0.8.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.8.0
 [0.7.1]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.1
 [0.7.0]: https://github.com/dggomes/playnite_duplicate_addon/releases/tag/v0.7.0

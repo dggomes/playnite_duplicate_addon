@@ -182,8 +182,13 @@ the *message text*, not the buttons. Four options pushed the last two outside th
 entirely — invisible, unreachable — and the window rendered with an unthemed white background
 and white-on-white text. Two options render correctly.
 
-The same sizing rule applies to `SelectString`: its window is sized to the *prompt* text, so
-keep prompts to one short line and put context in the caption.
+**`SelectString` renders unthemed on some setups** — white background, white text, unreadable.
+Reported repeatedly against Playnite's own input window, and not fixable from outside it. If
+your extension needs text input, build the window yourself; the recipe below is what works.
+
+**What does render reliably:** a window from `Dialogs.CreateWindow` with an explicit `Width`
+and `Height`, chrome untouched, text bound to `TextBrush`. And `ShowMessage` with at most two
+options. Anything beyond that has bitten this project at least once.
 
 For anything beyond a couple of choices, build a window with `Dialogs.CreateWindow` and lay the
 options out yourself. That also lets each option carry its own explanation instead of cramming
