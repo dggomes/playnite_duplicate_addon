@@ -162,13 +162,14 @@ namespace LibraryEntryDuplicator.UI
             addButton.Click += (s, e) => addRow(null, LastPlatform(rows), true);
 
             var pasteButton = SmallButton("Paste list...");
-            pasteButton.ToolTip = "Fill rows from a pasted list, one name per line";
+            pasteButton.ToolTip = "Fill the rows from a pasted list";
             pasteButton.Click += (s, e) =>
             {
                 var pasted = TextInputWindow.Show(
                     dialogs,
                     "Paste list",
-                    "One entry name per line. Blank lines and # comments are ignored.",
+                    "One name per line, or a single line of names separated by commas.\n" +
+                    "Blank lines and # comments are ignored.",
                     string.Empty,
                     multiline: true);
                 if (string.IsNullOrWhiteSpace(pasted))
@@ -191,14 +192,29 @@ namespace LibraryEntryDuplicator.UI
                 }
             };
 
-            var applyAll = SmallButton("Set all badges to first");
-            applyAll.ToolTip = "Copy the first row's badge selection to every row";
+            var applyAll = SmallButton("Set all badges...");
+            applyAll.ToolTip = "Pick one badge and apply it to every row";
             applyAll.Click += (s, e) =>
             {
-                var target = rows.Count > 0 ? rows[0].Platform.SelectedIndex : 0;
-                foreach (var row in rows)
+                var choices = RemotePlayPlatforms.All
+                    .Select(p => new Choice(RemotePlayPlatforms.DisplayName(p), p))
+                    .ToList();
+                choices.Add(new Choice("No badge", RemotePlayPlatform.None,
+                    "Clear the badge on every row."));
+
+                var chosen = ChoiceWindow.Show(
+                    dialogs,
+                    "Set all badges",
+                    $"Apply one badge to all {rows.Count} row(s), replacing what each is set to.",
+                    choices);
+
+                if (chosen is RemotePlayPlatform platform)
                 {
-                    row.Platform.SelectedIndex = target;
+                    var index = PlatformToIndex(platform);
+                    foreach (var row in rows)
+                    {
+                        row.Platform.SelectedIndex = index;
+                    }
                 }
             };
 

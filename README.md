@@ -82,8 +82,11 @@ separate several with commas.
 1. Get **one** entry working — the right launch command, confirmed to actually launch.
 2. Right-click it → `Duplicate Entry` → `Duplicate entry...`
 3. Fill in a row per game: a name, and optionally a **badge** (Xbox, PlayStation, GeForce NOW,
-   Amazon Luna, or none). Typing in the last row adds another, or use `Paste list...` to fill
-   rows from a pasted block. `Set all badges to first` applies row one's choice to everything.
+   Amazon Luna, or none).
+   - Typing in the last row adds another
+   - **`Paste list...`** fills the rows from a pasted block — one name per line, or a single
+     line of names separated by commas
+   - **`Set all badges...`** picks one badge and applies it to every row
 4. Choose how metadata should be matched under **After creating**.
 5. Review the artwork, tags and copy rules if you want — the defaults are launch settings only
    and cleared artwork. Badged rows get their `Remote Play` tag automatically.

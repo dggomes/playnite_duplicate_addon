@@ -16,6 +16,13 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 First stable release. Verified end to end in a real Playnite library: entries created,
 metadata downloaded from IGDB, covers badged, platforms switched.
 
+`Paste list...` accepts **commas as well as lines**. A single line of names splits on commas;
+a multi-line paste splits on lines and leaves commas alone, so a title like *Papers, Please*
+survives intact.
+
+**`Set all badges...`** replaces the old "set all to first" button. It asks which badge you
+want and applies it to every row, rather than making you set row one and copy it down.
+
 `Download metadata and badge covers` **always asks which badge to apply**, offering to keep
 whatever is already recorded. It used to reuse the recorded platform silently when every
 selected entry agreed — which is exactly the case where someone is running it by hand to
