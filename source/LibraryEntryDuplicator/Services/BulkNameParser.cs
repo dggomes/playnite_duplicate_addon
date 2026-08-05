@@ -15,7 +15,36 @@ namespace LibraryEntryDuplicator.Services
     public static class BulkNameParser
     {
         /// <summary>
-        /// Parses one name per line.
+        /// Splits pasted text into candidate names.
+        /// </summary>
+        /// <remarks>
+        /// Lines win when there are any, and commas inside a line are left alone — plenty of
+        /// real titles contain one ("Papers, Please"), so splitting a multi-line paste on
+        /// commas would quietly mangle them. Only a single-line paste, where lines can't be the
+        /// intended separator, falls back to commas.
+        /// </remarks>
+        public static string[] SplitEntries(string input)
+        {
+            if (string.IsNullOrEmpty(input))
+            {
+                return new string[0];
+            }
+
+            var lines = input.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+
+            var hasMultipleLines = lines.Count(l => !string.IsNullOrWhiteSpace(l)) > 1;
+            if (hasMultipleLines)
+            {
+                return lines;
+            }
+
+            return lines.Length == 1 && lines[0].Contains(",")
+                ? lines[0].Split(',')
+                : lines;
+        }
+
+        /// <summary>
+        /// Parses one name per line, or one per comma for a single-line paste.
         /// </summary>
         /// <param name="input">Raw text from the bulk dialog.</param>
         /// <param name="existingNames">
@@ -40,7 +69,7 @@ namespace LibraryEntryDuplicator.Services
                 StringComparer.OrdinalIgnoreCase);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            var lines = input.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+            var lines = SplitEntries(input);
             for (var i = 0; i < lines.Length; i++)
             {
                 var trimmed = lines[i].Trim();
