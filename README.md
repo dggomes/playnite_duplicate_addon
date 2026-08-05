@@ -4,7 +4,7 @@ A [Playnite](https://playnite.link) add-on that duplicates library entries — o
 fifty at once from a single template — then optionally fills in their metadata and badges
 their covers.
 
-> **v1.0.0** — 146 passing unit tests, and verified end to end in a real Playnite library:
+> **v1.0.0** — 169 passing unit tests, and verified end to end in a real Playnite library:
 > entries created, metadata downloaded, covers badged, platforms switched.
 
 ---
@@ -105,8 +105,9 @@ By default, a run continues into two more steps:
 2. **Cover badging** — *only if you asked for it.* Runs after metadata because it needs a
    downloaded cover to composite onto.
 
-Both are toggleable in settings. Turn them off and the created entries are simply selected for
-you, ready to run `Library > Download metadata...` yourself.
+How metadata is matched is chosen per run under **After creating**, and both steps can be
+turned off by default in settings. With them off, the created entries are simply selected for
+you.
 
 The result dialog reports what each step managed. Anything that couldn't be done is listed
 rather than silently skipped, and there's an **Undo** that removes exactly what the run created.
@@ -120,13 +121,21 @@ Select the entries and choose **`Download metadata and badge covers`** to pick b
 afterwards, without recreating anything. Use it when metadata found no match first time, a
 provider was down, or you had the automatic steps switched off.
 
-It offers two modes:
+It asks how to match:
 
-- **Automatic** — matches on the entry name, as creation does
-- **Choose each match** — steps through entries one at a time, letting you correct the search
-  title and pick the right result. Use this for ambiguous titles: searching "Avatar" will
-  otherwise happily match the wrong game. The search title is separate from the entry name, so
-  correcting it doesn't rename anything.
+- **Pick each match** *(default)* — opens Playnite's own editor per entry, where
+  `Download Metadata` gives a real search with a **list of results**. The only mode that can't
+  land on the wrong game, which matters for ambiguous names: searching "Avatar" will otherwise
+  happily match something you didn't mean.
+- **Use entry names** — matches automatically, filling only what's empty.
+- **Re-download everything** — replaces what's already there, to refresh a stale cover or
+  description. A failed lookup can't blank anything: providers only overwrite a field when they
+  return a value for it.
+- **Skip metadata** — badges and tags only.
+
+It then asks which badge to apply, offering to keep whatever the entries are already set to.
+Badged entries pick up the `Remote Play` tag if they don't have it, keeping any they already
+carry.
 
 `Apply cover badges` does the badge step alone, for entries that already have covers.
 
